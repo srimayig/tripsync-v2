@@ -7,7 +7,7 @@ import { getTripForMember } from "@/server/trips";
 import { getProposals } from "./queries";
 import { groupOf, type CollaborationDeps, type Group } from "./service";
 
-export { applyProposal, createProposal, evaluateLive, proposalInput, dbMessage } from "./service";
+export { applyProposal, createProposal, evaluateLive, proposalInput, dbMessage, respondToPlan } from "./service";
 
 /** Production wiring. Membership checks use the caller's own client. */
 export function collaborationDeps(): CollaborationDeps {
@@ -36,6 +36,16 @@ export function collaborationDeps(): CollaborationDeps {
       });
       if (error) throw new Error(error.message);
       return data as string;
+    },
+    respondToPlan: async (itineraryId, actor, response, snapshot, assessment) => {
+      const { error } = await getAdminClient().rpc("respond_to_plan", {
+        p_itinerary_id: itineraryId,
+        p_actor: actor,
+        p_response: response,
+        p_snapshot: snapshot,
+        p_assessment: assessment,
+      });
+      if (error) throw new Error(error.message);
     },
   };
 }

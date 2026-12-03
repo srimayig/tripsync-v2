@@ -113,7 +113,12 @@ organizer choosing directly, and the Inspiration and Bookings & Tasks tabs say t
   is still on the same version, the group's inputs haven't changed, and no firm constraint is
   broken. It's applied in one transaction as a new version (older versions are kept), totals are
   recomputed by code, and older proposals are closed so they can't overwrite newer plans. Final plan
-  approval also needs every member, plus everyone the organizer expects to join.
+  approval also needs every member, plus everyone the organizer expects to join. It goes through
+  the server, which re-checks the plan against everyone's current constraints and refuses approval
+  while a firm budget is exceeded or a plan check failed. Members can't call the database function
+  directly (service_role only). Each response is tied to the group's members and check-ins at the
+  time, so any change makes earlier approvals stale. "Approved" means everyone agreed; it doesn't
+  mean costs are verified, and unknown costs are still shown as unknown.
 - **AI alternatives** ("Always a plan B"): on an open proposal, a member can ask for compatible,
   cheaper or rebalanced alternatives. This is an explicit, confirmed click, offered once per
   proposal. It makes one ungrounded structured Gemini call behind the same authorization,

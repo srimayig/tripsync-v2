@@ -86,14 +86,44 @@ export const getDestinationVote = cache(async (tripId: string, latestSetId: stri
   };
 });
 
-export type PlanApproval = { userId: string; response: "approve" | "request_changes"; updatedAt: string };
+export type PlanApproval = {
+  userId: string;
+  response: "approve" | "request_changes";
+  /** False once the group's members or check-ins changed after this response. */
+  current: boolean;
+  updatedAt: string;
+};
+export type PlanApprovalState = {
+  members: number;
+  expected: number;
+  approved: number;
+  /** Every member approved at the current inputs, and everyone expected has joined. */
+  groupApproved: boolean;
+  responses: PlanApproval[];
+};
 
-export const getPlanApprovals = cache(async (itineraryId: string): Promise<PlanApproval[]> => {
+const approvalStateSchema = z.object({
+  members: z.number().int(),
+  expected: z.number().int(),
+  approved: z.number().int(),
+  group_approved: z.boolean(),
+  responses: z.array(z.object({ user_id: z.string(), response: z.enum(["approve", "request_changes"]), current: z.boolean(), updated_at: z.string() })),
+});
+
+/** The current version's approval state, computed by the database. null before the migration. */
+export const getPlanApprovals = cache(async (itineraryId: string): Promise<PlanApprovalState | null> => {
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.from("plan_approvals").select("user_id, response, updated_at").eq("itinerary_id", itineraryId);
-  if (missing(error)) return [];
+  const { data, error } = await supabase.rpc("plan_approval_state", { p_itinerary_id: itineraryId });
+  if (missing(error)) return null;
   if (error) throw new Error(`Failed to load approvals: ${error.message}`);
-  return (data ?? []).map((r) => ({ userId: r.user_id, response: r.response, updatedAt: r.updated_at }));
+  const s = approvalStateSchema.parse(data);
+  return {
+    members: s.members,
+    expected: s.expected,
+    approved: s.approved,
+    groupApproved: s.group_approved,
+    responses: s.responses.map((r) => ({ userId: r.user_id, response: r.response, current: r.current, updatedAt: r.updated_at })),
+  };
 });
 
 export type ProposalStatus = "suggested" | "open" | "applied" | "rejected" | "withdrawn" | "superseded";

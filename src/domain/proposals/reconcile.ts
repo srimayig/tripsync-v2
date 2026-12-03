@@ -3,6 +3,7 @@ import type { GroupConstraints } from "@/domain/planning/constraints";
 import {
   BUDGET_FIT_COPY,
   COST_CATEGORIES,
+  COST_CATEGORY_LABEL,
   budgetFit,
   summarizeCosts,
   type BudgetFit,
@@ -47,7 +48,8 @@ export type ConflictCode =
   | "own_room"
   | "dietary"
   | "accessibility"
-  | "not_checked_in";
+  | "not_checked_in"
+  | "plan_check_failed";
 
 export type Conflict = { code: ConflictCode; severity: Severity; title: string; detail: string };
 
@@ -266,4 +268,57 @@ export function checksForAppliedPlan(baseChecks: Check[], plan: PlanState, gc: G
       : { id: "travel", label: "Travel days", status: "tension", detail: "Getting there or home isn’t scheduled." },
     budgetCheck(fit, cost),
   ];
+}
+
+export type PlanAssessment = {
+  /** False while the plan breaks a firm constraint or failed a check. */
+  approvable: boolean;
+  fit: BudgetFit;
+  completeness: "complete" | "partial";
+  /** Cost lines nobody could estimate (labels only). */
+  unknowns: string[];
+  /** Group-safe reasons the plan can't be approved yet. */
+  blocking: Conflict[];
+};
+
+/**
+ * Whether the current plan can be approved, re-checked against everyone's
+ * CURRENT constraints (deterministic, no AI). Firm budgets are recomputed;
+ * checks the plan already failed (and a plan that failed validation) block.
+ * Approvable means nothing firm is known to be broken: it is not verified
+ * feasibility, and unknown costs stay unknown.
+ */
+export function assessPlan(args: {
+  plan: PlanState;
+  status: "valid" | "needs_review";
+  storedChecks: Check[];
+  constraints: GroupConstraints;
+}): PlanAssessment {
+  const cost = summarizeCosts(args.plan.costs, args.constraints.participants);
+  const fit = budgetFit(cost, args.constraints.budget);
+  const blocking: Conflict[] = [];
+  if (fit === "over_hard") {
+    blocking.push({
+      code: "hard_budget",
+      severity: "blocking",
+      title: "Over a traveler’s firm budget",
+      detail: "The estimated cost is over at least one traveler’s firm budget. Propose a change before approving.",
+    });
+  }
+  const failed = args.storedChecks.filter((c) => c.status === "violated" && c.id !== "budget");
+  if (args.status === "needs_review" || failed.length > 0) {
+    blocking.push({
+      code: "plan_check_failed",
+      severity: "blocking",
+      title: "The plan failed one of TripSync’s checks",
+      detail: failed.length > 0 ? `Needs attention first: ${failed.map((c) => c.label).join(", ")}.` : "Review the flagged items and propose a change before approving.",
+    });
+  }
+  return {
+    approvable: blocking.length === 0,
+    fit,
+    completeness: cost.completeness,
+    unknowns: [...cost.unknownLines.map((l) => l.label), ...cost.missingCategories.map((c) => COST_CATEGORY_LABEL[c])],
+    blocking,
+  };
 }

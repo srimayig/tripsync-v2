@@ -246,23 +246,54 @@ describe("change proposals and versioned updates", () => {
 
   it("plan approval needs every member, on the current version, and everyone expected", async () => {
     const [{ id: latest }] = await svcOne<{ id: string }>("select id from public.itineraries where trip_id = $1 order by version desc limit 1", [trip]);
-    await expect(one(ANA, "select public.respond_to_plan($1, 'approve')", [base])).rejects.toThrow(/version_not_current/);
-    await expect(one(STRANGER, "select public.respond_to_plan($1, 'approve')", [latest])).rejects.toThrow(/not_allowed/);
-    for (const u of [ORG, ANA]) await one(u, "select public.respond_to_plan($1, 'approve')", [latest]);
+    const ok = { approvable: true, fit: "fits", completeness: "complete" };
+    const respond = async (actor: string, itinerary: string, response = "approve", assessment: object = ok, snap?: object) =>
+      svcOne("select public.respond_to_plan($1, $2, $3, $4, $5)", [itinerary, actor, response, JSON.stringify(snap ?? (await snapshot())), JSON.stringify(assessment)]);
+    const state = (user: string, itinerary: string) =>
+      one<{ s: { group_approved: boolean; approved: number; responses: { user_id: string; current: boolean }[] } }>(user, "select public.plan_approval_state($1) as s", [itinerary]).then((r) => r[0].s);
+
+    // Members can't record approvals themselves: only through the server's checks.
+    await expect(one(ANA, "select public.respond_to_plan($1, $2, 'approve', '{}', '{\"approvable\": true}')", [latest, ANA])).rejects.toThrow(/permission denied/);
+    await expect(one(ANA, "insert into public.plan_approvals (itinerary_id, trip_id, user_id, response, input_revision) values ($1, $2, $3, 'approve', 'x')", [latest, trip, ANA])).rejects.toThrow(/permission denied/);
+    await expect(one(ANA, "update public.plan_approvals set response = 'approve'")).rejects.toThrow(/permission denied/);
+    await expect(one(STRANGER, "select public.plan_approval_state($1)", [latest])).rejects.toThrow(/not_allowed/);
+
+    await expect(respond(ANA, base)).rejects.toThrow(/version_not_current/);
+    await expect(respond(STRANGER, latest)).rejects.toThrow(/not_allowed/);
+    await expect(respond(ANA, latest, "approve", { ...ok, approvable: false })).rejects.toThrow(/plan_not_approvable/);
+    await expect(respond(ANA, latest, "approve", {})).rejects.toThrow(/plan_not_approvable/);
+    await expect(respond(ANA, latest, "approve", ok, { member_count: 3, submitted_count: 3, last_submitted_at: "2020-01-01T00:00:00Z" })).rejects.toThrow(/inputs_changed/);
+    // Asking for changes never needs the plan to pass.
+    await respond(ANA, latest, "request_changes", { approvable: false });
+
+    for (const u of [ORG, ANA]) await respond(u, latest);
     const approved = () => one(ANA, "select 1 from public.decision_events where kind = 'plan_approved' and subject_id = $1", [latest]);
     expect(await approved()).toHaveLength(0);
-    await one(BEN, "select public.respond_to_plan($1, 'approve')", [latest]);
+    expect((await state(ANA, latest)).group_approved).toBe(false);
+    await respond(BEN, latest);
     expect(await approved()).toHaveLength(1);
-    await expect(one(BEN, "insert into public.plan_approvals (itinerary_id, trip_id, user_id, response) values ($1, $2, $3, 'approve')", [latest, trip, BEN])).rejects.toThrow(/permission denied/);
+    expect(await state(BEN, latest)).toMatchObject({ group_approved: true, approved: 3 });
+
+    // A check-in update makes every earlier response stale: approval must be given again.
+    await submit(trip, ANA, "now() + interval '1 minute'");
+    const after = await state(ORG, latest);
+    expect(after).toMatchObject({ group_approved: false, approved: 0 });
+    expect(after.responses.every((r) => !r.current)).toBe(true);
+    for (const u of [ORG, ANA, BEN]) await respond(u, latest);
+    expect(await state(ORG, latest)).toMatchObject({ group_approved: true });
+    expect(await approved()).toHaveLength(2);
 
     // With an invited traveler still to join, unanimity among those joined isn't group approval.
     const t2 = await createTrip(3);
     await join(t2, ANA);
+    for (const u of [ORG, ANA]) await submit(t2, u);
     const r = await recommend(t2);
     await one(ORG, "select public.select_trip_option($1)", [r.options.Tahoe]);
     const it2 = await buildItinerary(t2, r.options.Tahoe);
-    for (const u of [ORG, ANA]) await one(u, "select public.respond_to_plan($1, 'approve')", [it2]);
+    const s2 = (await svcOne<{ s: object }>("select public.planning_snapshot_of($1) as s", [t2]))[0].s;
+    for (const u of [ORG, ANA]) await respond(u, it2, "approve", ok, s2);
     expect(await one(ANA, "select 1 from public.decision_events where kind = 'plan_approved' and subject_id = $1", [it2])).toHaveLength(0);
+    expect((await state(ANA, it2)).group_approved).toBe(false);
   });
 
   it("AI alternatives: any member may request; suggestions apply only after adoption and approval", async () => {

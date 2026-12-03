@@ -4,7 +4,7 @@ import type { CostLine } from "@/domain/planning/costs";
 import type { ItineraryView } from "@/server/planning/queries";
 import { form, participant } from "@/test/planning-fixtures";
 import type { PlanningInputs } from "@/server/planning/store";
-import { applyProposal, createProposal, evaluateLive, type CollaborationDeps } from "./service";
+import { applyProposal, createProposal, evaluateLive, respondToPlan, type CollaborationDeps } from "./service";
 import type { ProposalView } from "./queries";
 
 vi.mock("server-only", () => ({}));
@@ -45,7 +45,7 @@ const lodging = (cents: number): Change => ({
 });
 
 function deps(overrides: Partial<CollaborationDeps> = {}) {
-  const calls = { create: [] as unknown[], apply: [] as unknown[] };
+  const calls = { create: [] as unknown[], apply: [] as unknown[], plan: [] as unknown[] };
   const d: CollaborationDeps = {
     getRole: async () => "traveler",
     loadInputs: async () => INPUTS,
@@ -58,6 +58,9 @@ function deps(overrides: Partial<CollaborationDeps> = {}) {
     applyProposal: async (id, actor, snapshot, payload) => {
       calls.apply.push({ id, actor, snapshot, payload });
       return "ffffffff-ffff-4fff-8fff-ffffffffffff";
+    },
+    respondToPlan: async (itineraryId, actor, response, snapshot, assessment) => {
+      calls.plan.push({ itineraryId, actor, response, snapshot, assessment });
     },
     ...overrides,
   };
@@ -162,5 +165,59 @@ describe("live evaluation", () => {
     expect(live.get(PROPOSAL)).toMatchObject({ state: "current", evaluation: { status: "conflict" } });
     expect(live.get("x")).toEqual({ state: "stale" });
     expect(form().budgetDollars).toBe(400);
+  });
+});
+
+describe("final plan approval", () => {
+  const ask = (response: "approve" | "request_changes" = "approve") => ({ tripId: TRIP, itineraryId: IT, response });
+
+  it("re-checks the plan against current constraints and passes the checked inputs to the database", async () => {
+    const { d, calls } = deps();
+    expect(await respondToPlan(d, USER, ask())).toEqual({ status: "recorded" });
+    expect(calls.plan[0]).toMatchObject({
+      itineraryId: IT,
+      actor: USER,
+      response: "approve",
+      snapshot: { member_count: 3, submitted_count: 2, last_submitted_at: "2026-12-03T10:00:00.123Z" },
+      assessment: { approvable: true, fit: "fits", completeness: "complete" },
+    });
+  });
+
+  it("refuses approval when a traveler's firm budget is now exceeded, without revealing it", async () => {
+    // A traveler lowered their firm limit below the plan's $470 estimate.
+    const lowered = { ...INPUTS, participants: [participant({ budgetDollars: 400, budgetIsHard: true }), participant({ budgetDollars: 800 })] };
+    const { d, calls } = deps({ loadInputs: async () => lowered });
+    const r = await respondToPlan(d, USER, ask());
+    if (r.status !== "blocked") throw new Error(r.status);
+    expect(r.assessment.blocking.map((b) => b.code)).toEqual(["hard_budget"]);
+    expect(JSON.stringify(r.assessment.blocking)).not.toMatch(/400|$4|470/);
+    expect(calls.plan).toEqual([]);
+    // Asking for changes is still allowed.
+    expect(await respondToPlan(d, USER, ask("request_changes"))).toEqual({ status: "recorded" });
+  });
+
+  it("refuses a plan that failed a check or needs review, even under budget", async () => {
+    const failed = deps({ getLatestItinerary: async () => ({ ...LATEST, checks: [{ id: "need:wheelchair", label: "Step-free access", status: "violated", detail: "" }] }) });
+    expect((await respondToPlan(failed.d, USER, ask())).status).toBe("blocked");
+    const review = deps({ getLatestItinerary: async () => ({ ...LATEST, status: "needs_review" }) });
+    expect((await respondToPlan(review.d, USER, ask())).status).toBe("blocked");
+    expect([...failed.calls.plan, ...review.calls.plan]).toEqual([]);
+  });
+
+  it("keeps unknown costs unknown: approvable, but recorded as partial", async () => {
+    const unknown = { ...LATEST, costs: [...LATEST.costs.filter((c) => c.category !== "lodging"), cost("lodging", "Cabin", null)] };
+    const { d, calls } = deps({ getLatestItinerary: async () => unknown });
+    expect(await respondToPlan(d, USER, ask())).toEqual({ status: "recorded" });
+    expect(calls.plan[0]).toMatchObject({ assessment: { approvable: true, completeness: "partial" } });
+  });
+
+  it("refuses non-members, outdated versions, and inputs that changed meanwhile", async () => {
+    const stranger = deps({ getRole: async () => null });
+    expect((await respondToPlan(stranger.d, USER, ask())).status).toBe("error");
+    const old = deps({ getLatestItinerary: async () => ({ ...LATEST, id: "99999999-9999-4999-8999-999999999999" }) });
+    expect(await respondToPlan(old.d, USER, ask())).toMatchObject({ status: "error", message: expect.stringMatching(/plan changed/) });
+    const raced = deps({ respondToPlan: async () => { throw new Error("inputs_changed"); } });
+    expect(await respondToPlan(raced.d, USER, ask())).toMatchObject({ status: "error", message: expect.stringMatching(/updated their check-in/) });
+    expect([...stranger.calls.plan, ...old.calls.plan]).toEqual([]);
   });
 });

@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireUser } from "@/server/auth";
-import { applyProposal, collaborationDeps, createProposal, proposalInput } from "@/server/collaboration";
+import { applyProposal, collaborationDeps, createProposal, proposalInput, respondToPlan } from "@/server/collaboration";
 import { planningDeps } from "@/server/planning";
 import { generateAlternatives } from "@/server/planning/alternatives";
 import { getLatestItinerary } from "@/server/planning/queries";
@@ -92,13 +92,13 @@ export async function developOptionAction(tripId: string, optionId: string): Pro
 // --- Plan approval ------------------------------------------------------------
 
 export async function respondToPlanAction(tripId: string, itineraryId: string, response: string): Promise<DecisionActionState> {
-  if (!tripIdSchema.safeParse(tripId).success || !z.uuid().safeParse(itineraryId).success || !z.enum(["approve", "request_changes"]).safeParse(response).success) {
-    return INVALID;
-  }
-  await requireUser(`/trips/${tripId}/decisions`);
-  const { error } = await rpc("respond_to_plan", { p_itinerary_id: itineraryId, p_response: response });
-  if (error) return rpcFailure(error);
+  const parsed = z.enum(["approve", "request_changes"]).safeParse(response);
+  if (!tripIdSchema.safeParse(tripId).success || !z.uuid().safeParse(itineraryId).success || !parsed.success) return INVALID;
+  const user = await requireUser(`/trips/${tripId}/decisions`);
+  const result = await respondToPlan(collaborationDeps(), user.id, { tripId, itineraryId, response: parsed.data });
   refresh();
+  if (result.status === "error") return { error: result.message };
+  if (result.status === "blocked") return { error: result.assessment.blocking.map((b) => b.detail).join(" ") };
   return { done: true };
 }
 

@@ -4,7 +4,9 @@
 --     options; one active vote per member per decision; ballots are secret
 --     (members see counts and who has responded, not who chose what).
 --   * plan_approvals — every member explicitly approves the current
---     itinerary version (silence is never approval).
+--     itinerary version (silence is never approval). Approval goes through
+--     the server, which refuses it while the plan breaks a firm constraint;
+--     a response counts only until the group's members or check-ins change.
 --   * change_proposals / proposal_responses — structured changes to the
 --     shared itinerary. A proposal never edits the plan; it is applied only
 --     by the server's trusted role, after every current member approved,
@@ -376,20 +378,47 @@ alter table public.itineraries
 -- Plan approval: every member explicitly approves an itinerary version
 -- ===========================================================================
 
+-- Group inputs as one comparable value: members, submitted check-ins and the
+-- latest submission (to the millisecond). Any join, departure or check-in
+-- change gives a new revision.
+create function public.planning_revision_of(p_trip_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select (s ->> 'member_count') || ':' || (s ->> 'submitted_count') || ':' ||
+         coalesce(floor(extract(epoch from (s ->> 'last_submitted_at')::timestamptz) * 1000)::bigint::text, '-')
+  from (select public.planning_snapshot_of(p_trip_id) as s) x;
+$$;
+
 create table public.plan_approvals (
   itinerary_id uuid not null references public.itineraries (id) on delete cascade,
   trip_id uuid not null,
   user_id uuid not null,
   response text not null check (response in ('approve', 'request_changes')),
+  -- The group's inputs this response was given against (planning_revision_of).
+  -- A response counts only while the revision is unchanged.
+  input_revision text not null check (char_length(input_revision) between 1 and 80),
+  -- TripSync's deterministic assessment when the response was given:
+  -- budget fit and whether costs are complete. Never "verified".
+  assessment jsonb not null default '{}',
   updated_at timestamptz not null default now(),
   primary key (itinerary_id, user_id),
   foreign key (trip_id, user_id) references public.trip_members (trip_id, user_id) on delete cascade
 );
 
--- Approve (or ask for changes to) the trip's CURRENT itinerary version only.
--- When every member has approved, and everyone the organizer expects has
--- joined, the plan is recorded as approved by the group.
-create function public.respond_to_plan(p_itinerary_id uuid, p_response text)
+-- Approve (or ask for changes to) the trip's CURRENT itinerary version.
+-- service_role only: the server first re-checks the plan against everyone's
+-- current constraints (firm budgets, failed checks) and refuses approval of
+-- a plan that breaks one. This function then re-checks, in one transaction,
+-- that the actor is a member, the version is current and the group's inputs
+-- are those the server checked against. It records the response with the
+-- current revision; responses from older revisions no longer count. When
+-- every member has approved at the current revision, and everyone the
+-- organizer expects has joined, the plan is recorded as approved.
+create function public.respond_to_plan(p_itinerary_id uuid, p_actor uuid, p_response text, p_snapshot jsonb, p_assessment jsonb)
 returns jsonb
 language plpgsql
 security definer
@@ -397,18 +426,24 @@ set search_path = ''
 as $$
 declare
   v_trip_id uuid;
+  v_now jsonb;
+  v_rev text;
   v_members integer;
   v_approved integer;
   v_expected integer;
 begin
   select i.trip_id into v_trip_id from public.itineraries i where i.id = p_itinerary_id and i.shareable;
-  if v_trip_id is null or not exists (
-    select 1 from public.trip_members m where m.trip_id = v_trip_id and m.user_id = auth.uid()
+  if v_trip_id is null or p_actor is null or not exists (
+    select 1 from public.trip_members m where m.trip_id = v_trip_id and m.user_id = p_actor
   ) then
     raise exception 'not_allowed' using errcode = '42501';
   end if;
   if p_response not in ('approve', 'request_changes') then
     raise exception 'invalid_response' using errcode = '22023';
+  end if;
+  -- An approval must come with the server's assessment that nothing firm is broken.
+  if p_response = 'approve' and coalesce((p_assessment ->> 'approvable')::boolean, false) is not true then
+    raise exception 'plan_not_approvable' using errcode = 'P0001';
   end if;
   perform 1 from public.trips where id = v_trip_id for update;
   if p_itinerary_id <> (
@@ -416,25 +451,83 @@ begin
   ) then
     raise exception 'version_not_current' using errcode = 'P0001';
   end if;
+  -- Same members and check-ins as when the server checked the plan.
+  v_now := public.planning_snapshot_of(v_trip_id);
+  if (v_now ->> 'member_count')::integer <> (p_snapshot ->> 'member_count')::integer
+     or (v_now ->> 'submitted_count')::integer <> (p_snapshot ->> 'submitted_count')::integer
+     or ((v_now ->> 'last_submitted_at') is null) <> ((p_snapshot ->> 'last_submitted_at') is null)
+     or abs(extract(epoch from (v_now ->> 'last_submitted_at')::timestamptz)
+            - extract(epoch from (p_snapshot ->> 'last_submitted_at')::timestamptz)) >= 0.001 then
+    raise exception 'inputs_changed' using errcode = 'P0001';
+  end if;
+  v_rev := public.planning_revision_of(v_trip_id);
 
-  insert into public.plan_approvals (itinerary_id, trip_id, user_id, response, updated_at)
-  values (p_itinerary_id, v_trip_id, auth.uid(), p_response, now())
-  on conflict (itinerary_id, user_id) do update set response = excluded.response, updated_at = now();
+  insert into public.plan_approvals (itinerary_id, trip_id, user_id, response, input_revision, assessment, updated_at)
+  values (p_itinerary_id, v_trip_id, p_actor, p_response, v_rev,
+          jsonb_build_object('fit', p_assessment ->> 'fit', 'completeness', p_assessment ->> 'completeness'), now())
+  on conflict (itinerary_id, user_id) do update
+    set response = excluded.response, input_revision = excluded.input_revision,
+        assessment = excluded.assessment, updated_at = now();
 
   select count(*) into v_members from public.trip_members m where m.trip_id = v_trip_id;
   select count(*) into v_approved from public.plan_approvals a
     join public.trip_members m on m.trip_id = a.trip_id and m.user_id = a.user_id
-   where a.itinerary_id = p_itinerary_id and a.response = 'approve';
+   where a.itinerary_id = p_itinerary_id and a.response = 'approve' and a.input_revision = v_rev;
   select coalesce(t.expected_group_size, 0) into v_expected from public.trips t where t.id = v_trip_id;
 
   if v_approved = v_members and v_members >= v_expected and not exists (
-    select 1 from public.decision_events e where e.kind = 'plan_approved' and e.subject_id = p_itinerary_id
+    select 1 from public.decision_events e
+     where e.kind = 'plan_approved' and e.subject_id = p_itinerary_id and e.detail ->> 'revision' = v_rev
   ) then
     insert into public.decision_events (trip_id, actor_id, kind, subject_id, detail)
-    values (v_trip_id, auth.uid(), 'plan_approved', p_itinerary_id,
-            jsonb_build_object('version', (select version from public.itineraries where id = p_itinerary_id), 'members', v_members));
+    values (v_trip_id, p_actor, 'plan_approved', p_itinerary_id,
+            jsonb_build_object('version', (select version from public.itineraries where id = p_itinerary_id),
+                               'members', v_members, 'revision', v_rev,
+                               'fit', p_assessment ->> 'fit', 'completeness', p_assessment ->> 'completeness'));
   end if;
   return jsonb_build_object('members', v_members, 'approved', v_approved, 'expected', v_expected);
+end;
+$$;
+
+-- Members: the current version's responses, each marked current or not
+-- (given before the group's inputs last changed), and whether the plan is
+-- approved right now. Approval means agreement, not verified feasibility.
+create function public.plan_approval_state(p_itinerary_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_trip_id uuid;
+  v_rev text;
+  v_members integer;
+  v_expected integer;
+  v_responses jsonb;
+  v_approved integer;
+begin
+  select i.trip_id into v_trip_id from public.itineraries i where i.id = p_itinerary_id and i.shareable;
+  if v_trip_id is null or not exists (
+    select 1 from public.trip_members m where m.trip_id = v_trip_id and m.user_id = auth.uid()
+  ) then
+    raise exception 'not_allowed' using errcode = '42501';
+  end if;
+  v_rev := public.planning_revision_of(v_trip_id);
+  select count(*) into v_members from public.trip_members m where m.trip_id = v_trip_id;
+  select coalesce(t.expected_group_size, 0) into v_expected from public.trips t where t.id = v_trip_id;
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'user_id', a.user_id, 'response', a.response, 'current', a.input_revision = v_rev, 'updated_at', a.updated_at)), '[]'::jsonb),
+         count(*) filter (where a.response = 'approve' and a.input_revision = v_rev)
+    into v_responses, v_approved
+    from public.plan_approvals a
+    join public.trip_members m on m.trip_id = a.trip_id and m.user_id = a.user_id
+   where a.itinerary_id = p_itinerary_id;
+  return jsonb_build_object(
+    'members', v_members, 'expected', v_expected, 'approved', v_approved,
+    'is_current_version', p_itinerary_id = (select i.id from public.itineraries i where i.trip_id = v_trip_id order by i.version desc limit 1),
+    'group_approved', v_approved = v_members and v_members >= v_expected,
+    'responses', v_responses);
 end;
 $$;
 
@@ -1145,7 +1238,9 @@ revoke execute on function
   public.open_destination_decision(uuid),
   public.cast_destination_vote(uuid, uuid),
   public.close_destination_decision(uuid),
-  public.respond_to_plan(uuid, text),
+  public.respond_to_plan(uuid, uuid, text, jsonb, jsonb),
+  public.plan_approval_state(uuid),
+  public.planning_revision_of(uuid),
   public.supersede_stale_proposals(uuid),
   public.create_change_proposal(uuid, jsonb),
   public.respond_to_proposal(uuid, text, text),
@@ -1159,13 +1254,15 @@ grant execute on function
   public.open_destination_decision(uuid),
   public.cast_destination_vote(uuid, uuid),
   public.close_destination_decision(uuid),
-  public.respond_to_plan(uuid, text),
+  public.plan_approval_state(uuid),
   public.respond_to_proposal(uuid, text, text),
   public.withdraw_proposal(uuid),
   public.adopt_alternative(uuid)
 to authenticated;
 
 grant execute on function
+  public.respond_to_plan(uuid, uuid, text, jsonb, jsonb),
+  public.planning_revision_of(uuid),
   public.supersede_stale_proposals(uuid),
   public.create_change_proposal(uuid, jsonb),
   public.apply_change_proposal(uuid, uuid, jsonb, jsonb),

@@ -11,6 +11,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { Alert } from "@/components/ui/form";
 import { Eyebrow } from "@/components/ui/primitives";
 import { PROPOSAL_POLICY } from "@/domain/decisions/voting";
+import { assessPlan } from "@/domain/proposals/reconcile";
 import { requireUser } from "@/server/auth";
 import { evaluateLive, loadGroupForMember } from "@/server/collaboration";
 import { getDecisionHistory, getPlanApprovals, getProposals, planOf } from "@/server/collaboration/queries";
@@ -43,7 +44,7 @@ async function Decisions({ params }: Pick<PageProps<"/trips/[tripId]/decisions">
   ]);
   // Membership checked above; constraints are read only to evaluate, never shown.
   const [approvals, group] = await Promise.all([
-    latest ? getPlanApprovals(latest.id) : Promise.resolve([]),
+    latest ? getPlanApprovals(latest.id) : Promise.resolve(null),
     loadGroupForMember(trip.id),
   ]);
   const live = evaluateLive(proposals, latest, group);
@@ -53,7 +54,7 @@ async function Decisions({ params }: Pick<PageProps<"/trips/[tripId]/decisions">
   const open = proposals.filter((p) => p.status === "open");
   const childrenOf = (id: string) => proposals.filter((p) => p.parentId === id && p.status === "suggested");
   const closed = proposals.filter((p) => !["open", "suggested"].includes(p.status) && p.origin === "member").slice(0, 10);
-  const planBlocked = latest?.checks.some((c) => c.status === "violated") ?? false;
+  const assessment = latest && group ? assessPlan({ plan: base!, status: latest.status, storedChecks: latest.checks, constraints: group.gc }) : null;
 
   if (!latest && proposals.length === 0 && history.length === 0) {
     return (
@@ -90,14 +91,13 @@ async function Decisions({ params }: Pick<PageProps<"/trips/[tripId]/decisions">
         ) : null}
       </section>
 
-      {latest ? (
+      {latest && approvals ? (
         <PlanApprovalPanel
           tripId={trip.id}
           itinerary={{ id: latest.id, version: latest.version, title: latest.title }}
-          approvals={approvals}
+          state={approvals}
           roster={roster}
-          expected={trip.expectedGroupSize}
-          blocked={planBlocked}
+          assessment={assessment}
         />
       ) : (
         <Alert tone="info">
