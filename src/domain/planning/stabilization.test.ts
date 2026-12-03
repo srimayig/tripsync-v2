@@ -60,6 +60,8 @@ describe("budget privacy", () => {
     expect(redactText(leaked.detail, null)).not.toMatch(/\$400|\$800/);
     expect(redactText("Preferred flights from SF exceed the $400/person budget.", null)).toBe(REDACTED_SENTENCE);
     expect(redactText("Increase the budget to at least $650 per person.", null)).toBe(REDACTED_SENTENCE);
+    // Weekend Escape's stored Monterey tradeoff, with no budget word.
+    expect(redactText("Kayak tour omitted to keep total spend well below $400/person", null)).toBe(REDACTED_SENTENCE);
   });
 
   it("keeps shared prices, including 'budget' used as an adjective", () => {
