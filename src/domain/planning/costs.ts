@@ -261,6 +261,8 @@ export type CostTableView = {
   missingCategories: CostCategory[];
   /** Whether taxes and fees have an amount (they're often not itemized). */
   feesPriced: boolean;
+  /** Per category: the sum of its displayed rows, and whether any of its lines is unknown. */
+  byCategory: { category: CostCategory; perPersonDollars: number; unknown: boolean }[];
 };
 
 /**
@@ -288,6 +290,12 @@ export function costTable(lines: readonly CostLine[], participants: number): Cos
     completeness: summary.completeness,
     missingCategories: summary.missingCategories,
     feesPriced: summary.byCategory.fees.perPersonCents > 0 || lines.some((l) => l.category === "fees" && l.amountCents === 0),
+    byCategory: COST_CATEGORIES.flatMap((category) => {
+      const own = rows.filter((r) => r.line.category === category && !r.duplicate);
+      return own.length === 0
+        ? []
+        : [{ category, perPersonDollars: own.reduce((t, r) => t + (r.perPersonDollars ?? 0), 0), unknown: own.some((r) => r.perPersonDollars === null) }];
+    }),
   };
 }
 

@@ -335,3 +335,21 @@ describe("accessibility and dietary status", () => {
     expect(prompt).toMatch(/"needsAddressed" must have one entry/);
   });
 });
+
+describe("category totals match the rows", () => {
+  it("sums each category's displayed whole-dollar rows", () => {
+    const t = costTable(
+      [
+        { category: "fees", label: "Lodging tax", allocation: "shared", amountCents: 4_150, evidence: "estimated", sourceRefs: [] },
+        { category: "fees", label: "Parking", allocation: "per_person", amountCents: 500, evidence: "estimated", sourceRefs: [] },
+        { category: "food", label: "Meals", allocation: "per_person", amountCents: null, evidence: "unknown", sourceRefs: [] },
+      ],
+      2,
+    );
+    expect(t.byCategory).toEqual([
+      { category: "food", perPersonDollars: 0, unknown: true },
+      { category: "fees", perPersonDollars: 21 + 5, unknown: false },
+    ]);
+    expect(t.byCategory.reduce((s, c) => s + c.perPersonDollars, 0)).toBe(t.perPersonDollars);
+  });
+});

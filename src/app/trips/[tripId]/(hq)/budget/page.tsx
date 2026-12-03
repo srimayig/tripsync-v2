@@ -7,10 +7,10 @@ import { EmptyState } from "@/components/trip-hq/empty-state";
 import { Eyebrow } from "@/components/ui/primitives";
 import {
   BUDGET_FIT_COPY,
-  COST_CATEGORIES,
   COST_CATEGORY_LABEL,
   EVIDENCE_LEVELS,
   compareCategories,
+  costTable,
   evidenceCount,
   formatChange,
   summarizeCosts,
@@ -90,19 +90,23 @@ async function Budget({ params }: Pick<PageProps<"/trips/[tripId]/budget">, "par
       <StaleNotice reasons={itinerary.staleReasons} what="costs" />
 
       <section aria-label="By category" className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {COST_CATEGORIES.filter((c) => summary.byCategory[c].lines > 0).map((c) => {
-          const t = summary.byCategory[c];
-          return (
-            <div key={c} className="rounded-2xl border border-line p-4">
-              <p className="text-xs text-ink-faint">{COST_CATEGORY_LABEL[c]}</p>
-              <p className="mt-1 font-medium">
-                {t.unknown && t.perPersonCents === 0 ? "Unknown" : approx(t.perPersonCents)}
-                {t.unknown && t.perPersonCents > 0 ? <span className="text-xs text-terracotta-ink"> + unknown</span> : null}
-              </p>
-            </div>
-          );
-        })}
+        {/* Same whole-dollar figures as the rows below, so cards, rows and total agree. */}
+        {costTable(itinerary.costs, itinerary.participantCount).byCategory.map((c) => (
+          <div key={c.category} className="rounded-2xl border border-line p-4">
+            <p className="text-xs text-ink-faint">{COST_CATEGORY_LABEL[c.category]}</p>
+            <p className="mt-1 font-medium">
+              {c.unknown && c.perPersonDollars === 0 ? "Unknown" : formatUsd(c.perPersonDollars * 100)}
+              {c.unknown && c.perPersonDollars > 0 ? <span className="text-xs text-terracotta-ink"> + unknown</span> : null}
+            </p>
+          </div>
+        ))}
       </section>
+
+      {estimate.length > 0 && changed.length === 0 ? (
+        <p className="text-sm text-ink-muted">
+          The itinerary’s costs match the getaway estimate in every category.
+        </p>
+      ) : null}
 
       {changed.length > 0 ? (
         <section>
