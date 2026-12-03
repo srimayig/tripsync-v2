@@ -57,6 +57,11 @@ Flagship: **Trip HQ** with continuous group constraint reconciliation.
     (no AI call) → `ai_begin_generation` reservation/limits → pipeline → atomic save. Uses the
     server-only admin client (`SUPABASE_SECRET_KEY`) only after authorization, and only for the
     service_role planning functions. Never trigger AI on render, refresh or background work.
+  - `src/domain/proposals` + `src/server/collaboration` — group decisions: proposals are
+    structured change ops evaluated deterministically (`reconcile.ts`, conflict codes with
+    app-authored copy); applying needs every member's approval, the current version and unchanged
+    inputs (`apply_change_proposal`). AI alternatives (`src/server/planning/alternatives.ts`) are
+    one ungrounded call per proposal, re-checked in code and stored only as suggestions.
   - `src/integrations` — external travel data (when added).
   - `supabase/migrations` — SQL migrations; every table gets explicit least-privilege GRANTs
     (auto-grants are off) plus RLS. Never edit an applied migration; add a new one.

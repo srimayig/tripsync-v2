@@ -49,10 +49,15 @@ src/
   components/check-in/ adaptive check-in wizard and controls
   components/trip-hq/  Group Sync panel, empty states
   components/planning/ getaway cards, cost tables, checks, sources, planning buttons
+  components/decisions/ vote, proposals, impact, approvals, history; inspiration/, tasks/
   domain/              pure business logic: check-in schema/steps, Group Sync, trip stage, money
     planning/          readiness, group constraints, costs, AI output schemas, validation, freshness
+    decisions/         vote outcomes and approval policy
+    proposals/         structured changes, deterministic reconciliation, AI-op conversion
+    inspiration/       link validation and normalization (never fetched)
   server/              application services (auth, trips, invitations, check-ins)
-    planning/          AI planning orchestration, trusted store, read models
+    planning/          AI planning orchestration (incl. alternatives), trusted store, read models
+    collaboration/     proposals, live re-evaluation, applying versions
   ai/                  provider seam, Gemini adapter, prompts, research → synthesis pipeline, pricing
   evals/               synthetic scenarios + scoring; live comparison is opt-in (pnpm ai:eval)
   lib/
@@ -85,3 +90,43 @@ Requires `AI_*` settings and `SUPABASE_SECRET_KEY` (see `.env.example`), plus th
 `20261204000000_planning` and `20261205000000_grounding_restrictions` migrations. `AI_ENABLED=false` is the kill switch. Spend figures are
 estimates from configured prices, not a billing cap; set a budget alert in Google Cloud too.
 Model comparisons: `docs/ai-eval-rubric.md`.
+
+## Deciding together (Milestone 4)
+
+Needs the `20261206000000_collaboration` migration. Until it's applied, Getaways falls back to the
+organizer choosing directly, and the Inspiration and Bookings & Tasks tabs say they aren't set up.
+
+- **Destination vote** (Getaways): the organizer opens a vote on the current options. Members vote
+  or abstain and can change their vote until it closes. Ballots are secret: members see who
+  responded, never what they chose. Results count everyone on the trip, so silence is never a
+  yes, and a majority is never called unanimous. New options supersede an open vote. After it
+  closes, the organizer develops a leading option and breaks any tie between the leaders.
+- **Proposals** (Decisions, or the links on each itinerary item and day): structured changes
+  (replace, add or remove an item; change or remove a cost estimate) against one plan version.
+  `src/domain/proposals` applies the change to a copy of the plan and checks it against everyone's
+  constraints: firm and preferred budgets, unknown costs, buffer, pace, travel mode and time, stay
+  type, dietary and accessibility needs, and who hasn't checked in. Conflicts use fixed codes with
+  app-written wording that never says whose limit was hit or by how much. Open proposals are
+  re-checked on every view, so a changed check-in shows up immediately (no AI involved). Creating a
+  proposal is limited to 20 per member per day, which limits probing of private budgets.
+- **Approval and versions**: a change is applied only when every current member approves, the plan
+  is still on the same version, the group's inputs haven't changed, and no firm constraint is
+  broken. It's applied in one transaction as a new version (older versions are kept), totals are
+  recomputed by code, and older proposals are closed so they can't overwrite newer plans. Final plan
+  approval also needs every member, plus everyone the organizer expects to join.
+- **AI alternatives** ("Always a plan B"): on an open proposal, a member can ask for compatible,
+  cheaper or rebalanced alternatives. This is an explicit, confirmed click, offered once per
+  proposal. It makes one ungrounded structured Gemini call behind the same authorization,
+  reservation and daily limits as planning. Each suggestion is converted to structured operations
+  and re-checked in code, and suggestions that still conflict are set aside. Survivors are stored
+  as labeled AI suggestions, and adopting one makes it a normal proposal.
+- **Inspiration**: members share https links (TikTok, Instagram, YouTube or web), which are never
+  fetched, previewed or analyzed. Members mark interest, and an item's author can choose to use it
+  in planning: its typed text (no link, no author) goes to the recommendations prompt as fenced,
+  untrusted data. Any member can propose adding an idea to the itinerary.
+- **Bookings & Tasks**: tasks with an assignee, status, a link a traveler adds, and an amount they
+  report. Reported amounts stay unverified until the traveler marks them confirmed. TripSync never
+  books anything.
+
+Reusable traveler preferences (dates, budgets and departure city are asked per trip) already exist
+from the check-in: "Remember my travel style for next time" saves them privately and prefills the next check-in.
