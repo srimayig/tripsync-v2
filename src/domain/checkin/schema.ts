@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { daysBetween, isCalendarDate } from "@/domain/calendar";
 import {
   ACCESSIBILITY,
   ACTIVITIES,
@@ -195,10 +196,6 @@ export function normalizeNonNegotiables(form: CheckInForm): NonNegotiableId[] {
 
 export type CheckInContext = { destinationMode: "open" | "known" };
 
-function daysBetween(start: string, end: string) {
-  return Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000);
-}
-
 export function createSubmissionSchema(ctx: CheckInContext) {
   return formObject.superRefine((f, issue) => {
     const require = (cond: boolean, path: keyof CheckInForm, message: string) => {
@@ -215,7 +212,8 @@ export function createSubmissionSchema(ctx: CheckInContext) {
     if (f.dateFlexibility === "fixed" || f.dateFlexibility === "flexible") {
       require(f.startDate !== "", "startDate", "Add a start date.");
       require(f.endDate !== "", "endDate", "Add an end date.");
-      if (f.startDate && f.endDate) {
+      // Malformed dates already fail the field schema; only compare real ones.
+      if (isCalendarDate(f.startDate) && isCalendarDate(f.endDate)) {
         const span = daysBetween(f.startDate, f.endDate);
         require(span >= 1, "endDate", "End date must be after the start date.");
         require(span <= MAX_WINDOW_DAYS, "endDate", "Keep the range within six months.");
@@ -255,7 +253,7 @@ export function splitSubmission(form: CheckInForm): { answers: SubmittedAnswers;
     startDate: form.dateFlexibility === "unsure" ? "" : form.startDate,
     endDate: form.dateFlexibility === "unsure" ? "" : form.endDate,
     nights:
-      form.dateFlexibility === "fixed" && form.startDate && form.endDate
+      form.dateFlexibility === "fixed" && isCalendarDate(form.startDate) && isCalendarDate(form.endDate)
         ? Math.min(14, Math.max(1, daysBetween(form.startDate, form.endDate)))
         : form.nights,
     driverRole: form.transportModes.includes("drive") ? form.driverRole : null,

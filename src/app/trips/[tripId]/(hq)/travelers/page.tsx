@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { LocalDate } from "@/components/ui/local-date";
 import { Eyebrow, Pill } from "@/components/ui/primitives";
 import type { CheckinStatus } from "@/domain/trip/stage";
 import { requireUser } from "@/server/auth";
@@ -80,7 +81,7 @@ async function Travelers({ params }: { params: PageProps<"/trips/[tripId]/travel
                 </p>
                 <p className="text-sm text-ink-muted">
                   {r.role === "organizer" ? "Organizer" : "Traveler"} · joined{" "}
-                  {new Date(r.joinedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                  <LocalDate iso={r.joinedAt} />
                 </p>
               </div>
               <Pill tone={CHECKIN[r.checkin].tone}>{CHECKIN[r.checkin].label}</Pill>

@@ -2,6 +2,7 @@ import { CircleAlert, CircleDashed, Lock, Scale, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { Pill } from "@/components/ui/primitives";
 import { BUDGET_BANDS, MAX_TRAVEL_HOURS, labelOf } from "@/domain/checkin/options";
+import { formatCalendarDate as formatDate } from "@/domain/calendar";
 import type { Finding, GroupSync, Tally } from "@/domain/group-sync/reconcile";
 import { cn } from "@/lib/cn";
 
@@ -20,14 +21,6 @@ const KIND = {
     iconClass: "text-ink-faint",
   },
 } as const;
-
-function formatDate(iso: string) {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-}
 
 export function GroupSyncPanel({ sync }: { sync: GroupSync }) {
   const { readiness } = sync;

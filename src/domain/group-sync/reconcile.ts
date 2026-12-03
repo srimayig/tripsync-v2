@@ -13,6 +13,7 @@ import {
   type StayTypeId,
   type TransportModeId,
 } from "@/domain/checkin/options";
+import { fromDayNumber as fromDay, isCalendarDate, toDayNumber as toDay } from "@/domain/calendar";
 import type { SharedAnswers } from "@/domain/checkin/schema";
 
 /**
@@ -55,9 +56,6 @@ export type GroupSync = {
   findings: Finding[];
 };
 
-const DAY_MS = 86_400_000;
-const toDay = (iso: string) => Math.round(Date.parse(`${iso}T00:00:00Z`) / DAY_MS);
-const fromDay = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
 
 function fromCounts(counts: Record<string, number>, options: readonly { id: string; label: string }[]): Tally[] {
   const known = new Set(options.map((o) => o.id));
@@ -165,7 +163,9 @@ export function reconcileGroup(input: GroupSyncInput): GroupSync {
   const landscapes = tally(checkins.map((c) => c.landscapes), LANDSCAPES);
 
   // --- Dates ---------------------------------------------------------------
-  const dated = checkins.filter((c) => c.dateFlexibility !== "unsure" && c.startDate && c.endDate);
+  const dated = checkins.filter(
+    (c) => c.dateFlexibility !== "unsure" && isCalendarDate(c.startDate) && isCalendarDate(c.endDate),
+  );
   const undecided = submitted - dated.length;
   const targetNights = submitted > 0 ? median(checkins.map((c) => c.nights)) : null;
   const window =

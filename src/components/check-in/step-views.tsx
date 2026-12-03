@@ -31,6 +31,7 @@ import { LANDSCAPE_PHOTOS } from "@/content/photos";
 import { cn } from "@/lib/cn";
 import { inputClasses } from "@/components/ui/form";
 import { ChoiceCard, Chip, ImageChoice, Question, Segmented, Stepper, toggle } from "./controls";
+import { useLocalToday } from "./use-local-today";
 import {
   ACCESSIBILITY_ICON,
   ACTIVITY_ICONS,
@@ -79,11 +80,6 @@ export const STEP_COPY: Record<StepId, { title: (trip: TripContext) => string; l
 };
 
 const textareaClasses = cn(inputClasses, "min-h-24 resize-y");
-
-function todayIso() {
-  const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-}
 
 // ---------------------------------------------------------------------------
 
@@ -197,7 +193,7 @@ export function DestinationStep({ form, update, errors, trip }: StepProps) {
 }
 
 export function DatesStep({ form, update, errors }: StepProps) {
-  const min = todayIso();
+  const min = useLocalToday() ?? undefined;
   const flex = form.dateFlexibility;
   return (
     <div className="flex flex-col gap-10">

@@ -4,6 +4,7 @@ import { Check, Copy, Link2, LoaderCircle, RefreshCw, Share2 } from "lucide-reac
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Alert, inputClasses } from "@/components/ui/form";
+import { LocalDate } from "@/components/ui/local-date";
 import { cn } from "@/lib/cn";
 import { createInviteAction, resetInviteAction } from "./actions";
 
@@ -102,9 +103,11 @@ export function InvitePanel({
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-ivory/60">
             <span>
-              {expiresAt
-                ? `Expires ${new Date(expiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
-                : null}
+              {expiresAt ? (
+                <>
+                  Expires <LocalDate iso={expiresAt} />
+                </>
+              ) : null}
             </span>
             <button
               type="button"
