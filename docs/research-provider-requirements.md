@@ -33,9 +33,9 @@ are treated as restricted too).
 - **Every stored output records `researchMode`.** Only `none` is shown to the group or used as
   input to new plans. Anything else, including all content stored before this field existed
   ("legacy"), is withheld:
-  - in the app (`src/server/planning/queries.ts`), today;
-  - in the database (RLS on a `shareable` column), once migration
-    `20261205000000_grounding_restrictions` is applied. That migration also stops
+  - in the app (`src/server/planning/queries.ts`);
+  - in the database (RLS on a `shareable` column), by migration
+    `20261205000000_grounding_restrictions` (applied 2026-12-03). It also stops
     `select_trip_option` from selecting non-shareable options.
 - Budget math, hard constraints, privacy redaction and usage accounting are unchanged.
 
@@ -61,9 +61,18 @@ display-evaluation limit doesn't apply, because that isn't what this storage was
 inputs), `trip_selections` (the organizer's decision; it stores only an option id),
 `ai_generation_requests` and `ai_usage_events` (status, error codes, token counts and costs).
 
-### Proposed cleanup (needs approval; nothing has been changed)
+### Cleanup (done 2026-12-03, with approval)
 
-1. Apply migration `20261205000000_grounding_restrictions` (with approval). Members can no longer
+Applied as planned: the migration, then an atomic delete of exactly the rows above (182 planning
+rows, plus 2 `trip_selections` that cascaded) with guards that aborted on any change in scope or
+in preserved tables. Afterwards 0 restricted rows remained. Trips, memberships, check-ins,
+invitations, profiles, generation requests and usage events were unchanged, and members' own
+API sessions confirmed they couldn't read or select restricted content. The selections couldn't
+be kept, because a selection is only a reference to a grounded option.
+
+The plan as approved:
+
+1. Apply migration `20261205000000_grounding_restrictions`. Members can no longer
    read grounded rows through the API, even directly.
 2. After that, delete the grounded content rows in one transaction:
    - `plan_sources`, `plan_cost_items` and `itinerary_items` belonging to those sets/itineraries;
