@@ -1,5 +1,6 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { getSupabaseConfig } from "@/lib/env";
 
@@ -16,6 +17,13 @@ export async function createSupabaseServerClient() {
   }
 
   const cookieStore = await cookies();
+  // Every auth or data call on this client loads the session, which compares
+  // its expiry against Date.now(). With Partial Prefetching, cookies() can
+  // resolve during a runtime prerender, so without this the read would run
+  // inside the prerender. io() stops the prerender here; the user-specific
+  // content behind it renders at request time inside the caller's <Suspense>.
+  // It resolves immediately in real requests, Server Actions and route handlers.
+  await io();
 
   return createServerClient(config.url, config.publishableKey, {
     cookies: {
