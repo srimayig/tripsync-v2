@@ -56,3 +56,6 @@ next-env.d.ts
 # local Supabase CLI state
 supabase/.temp/
 supabase/.branches/
+
+# Live AI evaluation reports
+/evals-output
