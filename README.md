@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TripSync
 
-## Getting Started
+Affordable group escapes, intelligently planned together. Built for the UC Berkeley SCET
+Challenge Lab. Product and engineering principles live in [`CLAUDE.md`](./CLAUDE.md).
 
-First, run the development server:
+## Stack
+
+Next.js 16 (App Router, Cache Components) · React 19 · strict TypeScript · Tailwind CSS v4 ·
+Supabase (Postgres, Auth, RLS) · Zod · pnpm · Vercel
+
+## Run locally
+
+Requires Node 20.9+ and pnpm 9.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env.local   # optional until Supabase is set up
+pnpm dev                     # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Command          | What it does                       |
+| ---------------- | ---------------------------------- |
+| `pnpm dev`       | Dev server                         |
+| `pnpm lint`      | ESLint                             |
+| `pnpm typecheck` | TypeScript, no emit                |
+| `pnpm build`     | Production build                   |
+| `pnpm check`     | Lint + typecheck + build           |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`GET /api/health` reports whether Supabase and AI credentials are **present** (not whether
+they work).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Structure
 
-## Learn More
+```
+src/
+  app/                 routes and server entry points (thin)
+    api/health/        deployment check
+    plan/              Start Planning entry (Trip Check-In lands here next)
+  components/
+    ui/                design-system primitives (Button, Container, Pill…)
+    layout/            header, footer, logo
+    landing/           landing page sections
+  content/             static content (photo registry)
+  domain/              pure business logic (money in integer cents, cost confidence)
+  ai/                  server-only AI provider interface (no provider chosen yet)
+  lib/
+    env.ts             Zod-validated environment
+    supabase/          browser, server and proxy clients
+  proxy.ts             refreshes Supabase session cookies (Next 16 "middleware")
+supabase/migrations/   SQL migrations, RLS on every table
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Environment
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See [`.env.example`](./.env.example). Only `NEXT_PUBLIC_*` values reach the browser. Never put
+the Supabase secret/service-role key or AI keys in a `NEXT_PUBLIC_` variable.

@@ -39,3 +39,20 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# env template is safe to commit
+!.env.example
+
+# IntelliJ / JetBrains — keep shared project config, ignore per-user state
+.idea/workspace.xml
+.idea/usage.statistics.xml
+.idea/shelf/
+.idea/dictionaries/
+.idea/httpRequests/
+.idea/dataSources.local.xml
+.idea/tasks.xml
+*.iws
+
+# local Supabase CLI state
+supabase/.temp/
+supabase/.branches/

@@ -1,26 +1,77 @@
 @import "tailwindcss";
 
+/*
+ * TripSync design tokens. Warm ivory neutrals, forest and ocean greens,
+ * restrained terracotta and sunlight accents. Use these tokens, not raw hex.
+ */
+@theme {
+  --color-ivory: #faf6ee;
+  --color-sand: #f2ebdd;
+  --color-linen: #e8dfcd;
+  --color-line: #ddd2bd;
+
+  --color-ink: #1d2721;
+  --color-ink-muted: #56615a;
+  --color-ink-faint: #7d867f;
+
+  --color-forest: #2f5d46;
+  --color-forest-deep: #1e3d2f;
+  --color-forest-soft: #dfe8df;
+  --color-ocean: #2b6670;
+  --color-ocean-soft: #dce9ea;
+
+  /* terracotta is for fills and large type; terracotta-ink meets AA on ivory */
+  --color-terracotta: #c2643e;
+  --color-terracotta-ink: #a14c2a;
+  --color-terracotta-soft: #f4e0d4;
+  --color-sun: #e7b04b;
+  --color-sun-soft: #f8ebcc;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+
+  --radius-card: 1.25rem;
+  --shadow-soft: 0 1px 2px rgb(29 39 33 / 0.04), 0 8px 24px -8px rgb(29 39 33 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(29 39 33 / 0.05), 0 24px 48px -16px rgb(29 39 33 / 0.22);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-ivory);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-sun-soft);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
