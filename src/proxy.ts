@@ -1,7 +1,11 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 
 export async function proxy(request: NextRequest) {
+  // Development-only harnesses (e.g. /dev/check-in-preview) never ship.
+  if (process.env.NODE_ENV === "production" && request.nextUrl.pathname.startsWith("/dev")) {
+    return new NextResponse(null, { status: 404 });
+  }
   return updateSession(request);
 }
 

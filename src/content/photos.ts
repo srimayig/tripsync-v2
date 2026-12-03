@@ -25,3 +25,29 @@ export const PHOTOS = {
     alt: "An empty road winding through red desert rocks toward a mountain",
   },
 } as const;
+
+/** One photo per landscape in the check-in (ids match LANDSCAPES). */
+export const LANDSCAPE_PHOTOS = {
+  beach: {
+    src: unsplash("1507525428034-b723cf961d3e"),
+    alt: "Waves rolling onto a sandy beach at sunset",
+  },
+  mountains: {
+    src: unsplash("1464822759023-fed622ff2c3b"),
+    alt: "Pine trees in front of snow-capped mountains",
+  },
+  lake: PHOTOS.alpineLake,
+  forest: {
+    src: unsplash("1448375240586-882707db888b"),
+    alt: "Misty light through a dense forest",
+  },
+  city: {
+    src: unsplash("1477959858617-67f85cf4f1df"),
+    alt: "A city skyline beside a lake at dusk",
+  },
+  desert: PHOTOS.desertRoad,
+  snow: {
+    src: unsplash("1483728642387-6c3bdd6c93e5"),
+    alt: "Snowy mountain peaks under a clear evening sky",
+  },
+} as const;

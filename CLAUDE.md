@@ -32,12 +32,27 @@ Flagship: **Trip HQ** with continuous group constraint reconciliation.
 - Modular monolith. Module boundaries:
   - `src/app` — routes and server entry points only; keep thin.
   - `src/components/{ui,layout,landing,...}` — presentation.
-  - `src/domain` — pure business logic and types (no I/O, no framework imports).
+  - `src/domain` — pure business logic and types (no I/O, no framework imports): check-in
+    schema/steps, Group Sync reconciliation, trip stage. Unit-tested.
+  - `src/server` — application services (`server-only`): auth (`getCurrentUser` via
+    `getClaims`), trips, invitations, check-ins. Run as the signed-in user so RLS applies;
+    validate rows with Zod at the boundary. Server Actions in `src/app/**/actions.ts` stay thin
+    and re-validate every argument.
   - `src/lib/supabase` — DB/auth clients; `src/lib/env.ts` — validated env.
   - `src/ai` — provider interface and task-specific structured operations.
   - `src/integrations` — external travel data (when added).
-  - `supabase/migrations` — SQL migrations; every table gets RLS.
+  - `supabase/migrations` — SQL migrations; every table gets explicit least-privilege GRANTs
+    (auto-grants are off) plus RLS. Never edit an applied migration; add a new one.
+    Cross-traveler reads and atomic writes go through reviewed `SECURITY DEFINER` functions
+    (empty `search_path`, caller from `auth.uid()`, membership checked inside, minimal output).
+    RLS policies only reference the caller's own `trip_members` rows (no recursion).
+  - `supabase/tests` — PGlite-based authorization tests that run the real migrations.
 - Money is integer cents. Totals are computed in `src/domain`, never by AI.
+- Private traveler data (budget, dietary/accessibility needs, departure city, notes) is never
+  returned per traveler to other members — only unlinked aggregates; budgets only as a coarse
+  band once ≥3 exist (`get_group_sync_inputs`).
+- With Cache Components, anything reading cookies/params/searchParams renders inside
+  `<Suspense>`; pages are a static shell + streamed content.
 - Secrets (service-role key, AI keys) are server-only: never `NEXT_PUBLIC_`, import
   `server-only` in modules that use them. Authorize on the server even with RLS.
 - Design tokens live in `src/app/globals.css` (`@theme`). Use them, not raw hex. Warm ivory,
@@ -47,4 +62,7 @@ Flagship: **Trip HQ** with continuous group constraint reconciliation.
 
 ## Commands
 
-`pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck`
+`pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` (domain + DB authz) ·
+`pnpm check` (all). Migrations: `pnpm supabase migration list --remote`, `pnpm supabase db push --remote`
+(only with explicit approval; never `supabase config push`). `/dev/check-in-preview` (dev only)
+renders the wizard with in-memory actions.

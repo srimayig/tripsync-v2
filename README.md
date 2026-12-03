@@ -24,7 +24,8 @@ pnpm dev                     # http://localhost:3000
 | `pnpm lint`      | ESLint                             |
 | `pnpm typecheck` | TypeScript, no emit                |
 | `pnpm build`     | Production build                   |
-| `pnpm check`     | Lint + typecheck + build           |
+| `pnpm test`      | Domain unit tests + DB authorization tests (PGlite) |
+| `pnpm check`     | Lint + typecheck + tests + build   |
 
 `GET /api/health` reports whether Supabase and AI credentials are **present** (not whether
 they work).
@@ -35,19 +36,26 @@ they work).
 src/
   app/                 routes and server entry points (thin)
     api/health/        deployment check
-    plan/              Start Planning entry (Trip Check-In lands here next)
+    login/, auth/callback/   email + password auth, email-confirmation callback
+    plan/              create a trip
+    trips/             my trips; [tripId]/(hq)/ Trip HQ tabs; [tripId]/check-in/ the quiz
+    invite/[token]/    invitation preview + join
   components/
     ui/                design-system primitives (Button, Container, Pill…)
     layout/            header, footer, logo
     landing/           landing page sections
   content/             static content (photo registry)
-  domain/              pure business logic (money in integer cents, cost confidence)
+  components/check-in/ adaptive check-in wizard and controls
+  components/trip-hq/  Group Sync panel, empty states
+  domain/              pure business logic: check-in schema/steps, Group Sync, trip stage, money
+  server/              application services (auth, trips, invitations, check-ins)
   ai/                  server-only AI provider interface (no provider chosen yet)
   lib/
     env.ts             Zod-validated environment
     supabase/          browser, server and proxy clients
   proxy.ts             refreshes Supabase session cookies (Next 16 "middleware")
-supabase/migrations/   SQL migrations, RLS on every table
+supabase/migrations/   SQL migrations, explicit grants + RLS on every table
+supabase/tests/        authorization tests that run the real migrations in PGlite
 ```
 
 ## Environment
