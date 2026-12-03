@@ -126,7 +126,7 @@ const matches = (a: string, b: string) => {
   return x.length > 0 && y.length > 0 && (x.includes(y) || y.includes(x));
 };
 
-function budgetCheck(fit: BudgetFit, summary: CostSummary): Check {
+export function budgetCheck(fit: BudgetFit, summary: CostSummary): Check {
   const detail =
     fit === "unknown"
       ? `Not every cost is known (${[...summary.missingCategories, ...summary.unknownLines.map((l) => l.label)]
