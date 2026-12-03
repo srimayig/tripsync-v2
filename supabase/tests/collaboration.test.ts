@@ -1,5 +1,7 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { as, createTestDb, signUp, type TestDb } from "./harness";
+
+vi.mock("server-only", () => ({}));
 
 /**
  * Authorization and integrity of collaborative decisions
@@ -353,5 +355,65 @@ describe("booking tasks", () => {
     expect(await one(ANA, "select status from public.trip_tasks where id = $1", [task.id])).toEqual([{ status: "booked" }]);
     await one(ORG, "delete from public.trip_tasks where id = $1", [task.id]);
     expect(await one(ANA, "select 1 from public.trip_tasks where id = $1", [task.id])).toEqual([]);
+  });
+});
+
+describe("the app's applied-version payload round-trips through apply_change_proposal", () => {
+  it("stores exactly the plan computed by the domain code, readable by members", async () => {
+    const { appliedVersionPayload, groupOf } = await import("@/server/collaboration/service");
+    const { evaluateChange } = await import("@/domain/proposals/reconcile");
+    const { participant } = await import("@/test/planning-fixtures");
+
+    const trip = await createTrip();
+    await join(trip, ANA);
+    for (const u of [ORG, ANA]) await submit(trip, u);
+    const r = await recommend(trip);
+    await one(ORG, "select public.select_trip_option($1)", [r.options.Tahoe]);
+    const baseId = await buildItinerary(trip, r.options.Tahoe);
+
+    const base = {
+      id: baseId, title: "Plan", overview: "", mealPlan: "", needsAddressed: [], verificationNeeded: [], checks: [],
+      days: [{ day: 1, date: null, theme: "Go" }],
+      items: [{ day: 1, date: null, position: 1, slot: "travel" as const, kind: "travel" as const, title: "Drive", details: "", durationMinutes: 180, optional: false, sourceRefs: [] }],
+      costs: [{ category: "lodging" as const, label: "Cabin", allocation: "shared" as const, amountCents: 60_000, evidence: "estimated" as const, sourceRefs: [] }],
+    };
+    const change = {
+      ops: [
+        { op: "add_item" as const, day: 1, item: { slot: "afternoon" as const, kind: "activity" as const, title: "Kayak", details: "", durationMinutes: 120 } },
+        { op: "set_cost" as const, replaces: null, line: { category: "activities" as const, label: "Kayak rental", allocation: "per_person" as const, amountCents: 4_500 } },
+      ],
+    };
+    const [{ s }] = await svcOne<{ s: { member_count: number; submitted_count: number; last_submitted_at: string } }>(
+      "select public.planning_snapshot_of($1) as s", [trip],
+    );
+    const group = groupOf({
+      trip: { destinationMode: "open", destination: null, expectedGroupSize: null },
+      snapshot: { memberCount: s.member_count, submittedCount: s.submitted_count, lastSubmittedAt: new Date(s.last_submitted_at).toISOString() },
+      participants: [participant({ budgetDollars: 800 }), participant({ budgetDollars: 900 })],
+    })!;
+    const result = evaluateChange({ base: { days: base.days, items: base.items, costs: base.costs }, change, author: "traveler", constraints: group.gc, notCheckedIn: group.notCheckedIn });
+    if (!result.ok) throw new Error(result.error);
+
+    const [{ id: proposal }] = await svcOne<{ id: string }>("select public.create_change_proposal($1, $2) as id", [
+      ANA,
+      JSON.stringify({ itinerary_id: baseId, kind: "add_item", title: "Kayak", reason: "", change, evaluation: result.evaluation, input_revision: "x" }),
+    ]);
+    await one(ORG, "select public.respond_to_proposal($1, 'approve', '')", [proposal]);
+    const payload = appliedVersionPayload(base as never, result.plan, result.evaluation, group, { id: proposal, title: "Kayak" });
+    const [{ id: v2 }] = await svcOne<{ id: string }>("select public.apply_change_proposal($1, $2, $3, $4) as id", [
+      proposal, ORG, JSON.stringify(s), JSON.stringify(payload),
+    ]);
+
+    const [it] = await one<{ version: number; per_person_cents: number; overview: { researchMode: string; lastChange: { title: string } } }>(
+      ANA, "select version, per_person_cents, overview from public.itineraries where id = $1", [v2],
+    );
+    expect(it).toMatchObject({ version: 2, per_person_cents: result.evaluation.after.perPersonCents, overview: { researchMode: "none", lastChange: { title: "Kayak" } } });
+    const items = await one<{ title: string; position: number }>(ANA, "select title, position from public.itinerary_items where itinerary_id = $1 order by position", [v2]);
+    expect(items).toEqual(result.plan.items.map((i) => ({ title: i.title, position: i.position })));
+    expect(items.map((i) => i.title)).toEqual(["Drive", "Kayak"]);
+    const costs = await one<{ label: string; evidence: string }>(ANA, "select label, evidence from public.plan_cost_items where itinerary_id = $1 order by position", [v2]);
+    expect(costs).toEqual([{ label: "Cabin", evidence: "estimated" }, { label: "Kayak rental", evidence: "estimated" }]);
+    // The base version is kept, unchanged.
+    expect(await one(ANA, "select count(*)::int as n from public.itinerary_items where itinerary_id = $1", [baseId])).toEqual([{ n: 1 }]);
   });
 });
