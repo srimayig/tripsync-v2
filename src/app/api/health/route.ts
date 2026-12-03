@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { getSupabaseConfig } from "@/lib/env";
-import { isAiConfigured } from "@/ai/provider";
+import { getAiStatus } from "@/ai";
 
 /**
  * Deployment check. Reports which integrations are configured (never their
@@ -12,7 +12,8 @@ export async function GET() {
     status: "ok",
     integrations: {
       supabase: getSupabaseConfig() ? "configured" : "not_configured",
-      ai: isAiConfigured() ? "configured" : "not_configured",
+      // "ready", "disabled" (kill switch), "not_configured" or "misconfigured".
+      ai: getAiStatus().state,
     },
   });
 }
