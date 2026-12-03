@@ -114,9 +114,12 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
             </section>
           ) : (
             <section className="rounded-[1.5rem] border border-line bg-white/40 p-8">
-              <h3 className="font-display text-2xl font-medium">No option fit every hard limit</h3>
+              <h3 className="font-display text-2xl font-medium">
+                No feasible option was found within the current constraints
+              </h3>
               <p className="mt-2 text-ink-muted">
-                TripSync won’t present a plan that breaks someone’s non-negotiables. Here’s what stood in the way.
+                TripSync won’t present a plan that breaks someone’s non-negotiables. This search didn’t find one that
+                fits them all; here’s what stood in the way, based on estimates.
               </p>
               <div className="mt-6">
                 {set.aiBlockers.length > 0 ? (
@@ -178,7 +181,7 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
           <section>
             <h3 className="text-sm font-medium text-ink">Sources</h3>
             <div className="mt-3">
-              <SourcesList sources={set.sources} queries={set.searchQueries} />
+              <SourcesList sources={set.sources} queries={set.searchQueries} searchEntryPoint={set.searchEntryPoint} />
             </div>
           </section>
         </>

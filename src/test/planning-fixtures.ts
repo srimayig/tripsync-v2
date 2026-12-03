@@ -83,6 +83,7 @@ export function itinerary(overrides: Partial<AiItinerary> = {}): AiItinerary {
     ],
     costs: option().costs,
     mealPlan: "Cook breakfasts at the cabin; one dinner out.",
+    needsAddressed: [],
     verificationNeeded: [],
     ...overrides,
   };

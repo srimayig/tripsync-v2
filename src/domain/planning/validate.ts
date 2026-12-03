@@ -6,43 +6,99 @@ import { budgetFit, dollarsToCents, summarizeCosts, type BudgetFit, type CostLin
 
 /**
  * Independent validation of AI proposals. The model's own claims are never
- * taken as proof: a constraint is only "validated" when code checked it,
- * "evidence" when a real retrieved source backs it, "unresolved" when it
- * can't be confirmed either way, and "violated" when it breaks a hard
- * constraint. Any violation rejects the proposal.
+ * taken as proof:
+ *   validated  – code checked it against the group's constraints
+ *   evidence   – a retrieved source supports it (still not a guarantee)
+ *   planned    – the plan says how it's handled, but nothing verifies it
+ *   unresolved – can't be confirmed either way
+ *   tension    – a preference isn't met (hard constraints still hold)
+ *   violated   – breaks a hard constraint; the proposal is rejected
+ * Needs (dietary, accessibility) are never "validated": at most planned or
+ * source-supported, always to be confirmed before booking.
  */
 
-export type CheckStatus = "validated" | "evidence" | "unresolved" | "tension" | "violated";
+export type CheckStatus = "validated" | "evidence" | "planned" | "unresolved" | "tension" | "violated";
 export type Check = { id: string; label: string; status: CheckStatus; detail: string };
+
+// ---------------------------------------------------------------------------
+// Evidence: does a cited source actually support the claim it's attached to?
+// ---------------------------------------------------------------------------
+
+export type EvidenceSource = { ref: number; title: string; excerpts?: string[] };
 
 export type SourceIntegrity = {
   /** Number of real sources retrieved for this generation (refs are 1..n). */
   sourceCount: number;
-  /** References to sources that don't exist, which were removed. */
+  /** References to sources that don't exist (fabricated), removed. */
   invalidRefs: number;
+  /** References to real sources that don't support the claim, removed. */
+  unsupportedRefs: number;
 };
 
-/** Keeps only references to sources that were actually retrieved. */
-export function cleanRefs(refs: number[], sourceCount: number, tally: SourceIntegrity): number[] {
-  const valid = [...new Set(refs.filter((r) => Number.isInteger(r) && r >= 1 && r <= sourceCount))];
-  tally.invalidRefs += refs.length - refs.filter((r) => Number.isInteger(r) && r >= 1 && r <= sourceCount).length;
-  return valid;
+export type EvidenceContext = {
+  sources: Map<number, Set<string>>;
+  /** Words too generic to count as support (e.g. the destination's name). */
+  ignore: Set<string>;
+  integrity: SourceIntegrity;
+};
+
+const STOPWORDS = new Set(
+  "about above after again along also around away back been before being below best between both could does down during each even every from have here into just like local make many more most much near nearby only other over plus same some such than that their them then there these they this those through trip group very what when where which while with within without would your night nights days".split(
+    " ",
+  ),
+);
+
+/** Significant words of a text: lowercase, ≥4 letters, not stopwords, rough singular. */
+export function keywords(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const raw of text.toLowerCase().split(/[^a-z0-9]+/)) {
+    if (raw.length < 4 || STOPWORDS.has(raw) || /^\d+$/.test(raw)) continue;
+    out.add(raw.length > 4 && raw.endsWith("s") && !raw.endsWith("ss") ? raw.slice(0, -1) : raw);
+  }
+  return out;
 }
 
-/** Converts AI cost lines to domain lines with cleaned refs and honest evidence. */
-export function toCostLines(lines: AiCostLine[], integrity: SourceIntegrity): CostLine[] {
+export function evidenceContext(sources: EvidenceSource[], ignoreText: string[] = []): EvidenceContext {
+  return {
+    sources: new Map(sources.map((s) => [s.ref, keywords([s.title, ...(s.excerpts ?? [])].join(" "))])),
+    ignore: keywords(ignoreText.join(" ")),
+    integrity: { sourceCount: sources.length, invalidRefs: 0, unsupportedRefs: 0 },
+  };
+}
+
+/**
+ * Keeps a citation only if the source exists AND its title or the research
+ * text attributed to it shares a significant word with the claim (beyond the
+ * destination's own name). A provider-supplied link is not, by itself,
+ * evidence for whatever it's attached to.
+ */
+export function supportingRefs(refs: number[], claim: string, ctx: EvidenceContext): number[] {
+  const claimWords = [...keywords(claim)].filter((w) => !ctx.ignore.has(w));
+  const kept: number[] = [];
+  for (const r of new Set(refs)) {
+    const words = Number.isInteger(r) ? ctx.sources.get(r) : undefined;
+    if (!words) {
+      ctx.integrity.invalidRefs += 1;
+      continue;
+    }
+    if (claimWords.some((w) => words.has(w))) kept.push(r);
+    else ctx.integrity.unsupportedRefs += 1;
+  }
+  return kept;
+}
+
+/** Converts AI cost lines to domain lines with supported refs and honest evidence. */
+export function toCostLines(lines: AiCostLine[], ctx: EvidenceContext): CostLine[] {
   return lines.map((l) => {
-    const sourceRefs = cleanRefs(l.sourceRefs, integrity.sourceCount, integrity);
+    const sourceRefs = supportingRefs(l.sourceRefs, `${l.label} ${l.note}`, ctx);
     const amountCents = dollarsToCents(l.amountUsd);
-    // "source_supported" without a real source is just an estimate; no amount is unknown.
+    // "source_supported" without a supporting source is just an estimate; no amount is unknown.
     const evidence =
-      amountCents === null
+      amountCents === null || l.evidence === "unknown"
         ? "unknown"
         : l.evidence === "source_supported" && sourceRefs.length === 0
           ? "estimated"
-          : l.evidence === "unknown"
-            ? "unknown"
-            : l.evidence;
+          : l.evidence;
     return {
       category: l.category,
       label: l.label,
@@ -66,12 +122,12 @@ function budgetCheck(fit: BudgetFit, summary: CostSummary): Check {
     fit === "unknown"
       ? `Not every cost is known (${[...summary.missingCategories, ...summary.unknownLines.map((l) => l.label)]
           .slice(0, 3)
-          .join(", ")}), so affordability can’t be confirmed.`
+          .join(", ")}), so fit with everyone’s budget can’t be confirmed.`
       : fit === "over_hard"
         ? "Estimated cost is over at least one traveler’s hard limit."
         : fit === "fits"
-          ? "Estimated cost is within every traveler’s budget (checked privately)."
-          : "Estimated cost is within every hard limit but above someone’s preferred budget.";
+          ? "Based on estimated costs, within every traveler’s budget (checked privately)."
+          : "Based on estimated costs, within every hard limit but above someone’s preferred budget.";
   return {
     id: "budget",
     label: "Budget",
@@ -80,29 +136,37 @@ function budgetCheck(fit: BudgetFit, summary: CostSummary): Check {
   };
 }
 
-function needsChecks(
-  needsAddressed: { need: string; how: string; sourceRefs: number[] }[],
-  gc: GroupConstraints,
-  integrity: SourceIntegrity,
-): Check[] {
+type NeedClaim = { need: string; how: string; sourceRefs: number[] };
+
+/**
+ * One check per required need. A plan saying how it handles a need is
+ * "planned"; a supporting source makes it "evidence". Neither is verified,
+ * and every need is a hard requirement, so the detail always says to confirm.
+ */
+function needsChecks(claims: NeedClaim[], gc: GroupConstraints, ctx: EvidenceContext): { checks: Check[]; cleaned: NeedClaim[] } {
   const required = [
     ...gc.needs.dietary.map((id) => ({ id, label: labelOf(DIETARY, id) })),
     ...gc.needs.accessibility.map((id) => ({ id, label: labelOf(ACCESSIBILITY, id) })),
   ];
-  return required.map(({ id, label }) => {
-    const claim = needsAddressed.find((n) => n.need === id);
-    if (!claim) {
-      return { id: `need:${id}`, label, status: "unresolved", detail: "Not addressed yet. Confirm before booking." };
-    }
-    const sources = cleanRefs(claim.sourceRefs, integrity.sourceCount, integrity);
-    return {
-      id: `need:${id}`,
-      label,
-      status: sources.length > 0 ? "evidence" : "unresolved",
-      detail: sources.length > 0 ? `${claim.how} (see sources; confirm before booking)` : `${claim.how} (not verified)`,
-    };
+  const cleaned = claims.map((c) => {
+    const label = [...DIETARY, ...ACCESSIBILITY].find((n) => n.id === c.need)?.label ?? c.need;
+    return { ...c, sourceRefs: supportingRefs(c.sourceRefs, `${label} ${c.how}`, ctx) };
   });
+  const checks = required.map(({ id, label }): Check => {
+    const claim = cleaned.find((n) => n.need === id);
+    if (!claim) {
+      return { id: `need:${id}`, label, status: "unresolved", detail: "Not addressed in this plan yet. Confirm before booking." };
+    }
+    return claim.sourceRefs.length > 0
+      ? { id: `need:${id}`, label, status: "evidence", detail: `Planned: ${claim.how} A source mentions this; not verified, so confirm before booking.` }
+      : { id: `need:${id}`, label, status: "planned", detail: `Planned: ${claim.how} Not independently verified; confirm before booking.` };
+  });
+  return { checks, cleaned };
 }
+
+// ---------------------------------------------------------------------------
+// Options
+// ---------------------------------------------------------------------------
 
 export type OptionValidation = {
   verdict: "recommended" | "rejected";
@@ -111,10 +175,12 @@ export type OptionValidation = {
   cost: CostSummary;
   budgetFit: BudgetFit;
   integrity: SourceIntegrity;
+  /** The option with every citation reduced to supporting sources only. */
+  cleaned: AiOption;
 };
 
-export function validateOption(option: AiOption, gc: GroupConstraints, sourceCount: number): OptionValidation {
-  const integrity: SourceIntegrity = { sourceCount, invalidRefs: 0 };
+export function validateOption(option: AiOption, gc: GroupConstraints, sources: EvidenceSource[]): OptionValidation {
+  const ctx = evidenceContext(sources, [option.destination, option.region]);
   const checks: Check[] = [];
 
   // Destination: fixed destination and exclusions.
@@ -134,21 +200,21 @@ export function validateOption(option: AiOption, gc: GroupConstraints, sourceCou
     checks.push({ id: "exclusions", label: "Places to avoid", status: "validated", detail: "Avoids every place on the avoid list." });
   }
 
-  // Transport mode.
+  // Transport mode: only a non-negotiable makes a mode mandatory or excluded.
   const mode = option.transport.mode;
   const modeLabel = labelOf(TRANSPORT_MODES, mode);
   if (gc.transport.allowedModes && !gc.transport.allowedModes.includes(mode)) {
-    checks.push({ id: "transport", label: "Getting there", status: "violated", detail: `${modeLabel} isn’t acceptable to everyone.` });
+    checks.push({ id: "transport", label: "Getting there", status: "violated", detail: `${modeLabel} is ruled out by a traveler’s non-negotiable.` });
   } else if (gc.transport.preferredModes.length > 0 && !gc.transport.preferredModes.includes(mode)) {
-    checks.push({ id: "transport", label: "Getting there", status: "tension", detail: `${modeLabel} isn’t everyone’s first choice.` });
+    checks.push({ id: "transport", label: "Getting there", status: "tension", detail: `${modeLabel} isn’t a way of traveling everyone picked (a preference, not a requirement).` });
   } else {
-    checks.push({ id: "transport", label: "Getting there", status: "validated", detail: `${modeLabel} works for everyone.` });
+    checks.push({ id: "transport", label: "Getting there", status: "validated", detail: `${modeLabel} fits everyone’s transport choices.` });
   }
 
   // Travel time: an estimate, so at best evidence-backed, never "validated".
   const lo = Math.min(option.transport.oneWayHoursMin, option.transport.oneWayHoursMax);
   const hi = Math.max(option.transport.oneWayHoursMin, option.transport.oneWayHoursMax);
-  const hasTravelSource = cleanRefs(option.transport.sourceRefs, sourceCount, integrity).length > 0;
+  const transportRefs = supportingRefs(option.transport.sourceRefs, `${modeLabel} ${option.transport.detail}`, ctx);
   const hard = gc.transport.maxHoursHard;
   const preferred = gc.transport.maxHoursPreferred;
   const range = `about ${formatHours(lo)}${hi > lo ? `–${formatHours(hi)}` : ""} each way (estimate)`;
@@ -159,18 +225,19 @@ export function validateOption(option: AiOption, gc: GroupConstraints, sourceCou
   } else if (preferred !== null && hi > preferred) {
     checks.push({ id: "travel_time", label: "Travel time", status: "tension", detail: `${range}; longer than someone would like.` });
   } else {
-    checks.push({ id: "travel_time", label: "Travel time", status: hasTravelSource ? "evidence" : "unresolved", detail: range });
+    checks.push({ id: "travel_time", label: "Travel time", status: transportRefs.length > 0 ? "evidence" : "unresolved", detail: range });
   }
 
   // Stay type.
   const stay = option.stay.type;
   const stayLabel = labelOf(STAY_TYPES, stay);
+  const stayRefs = supportingRefs(option.stay.sourceRefs, `${stayLabel} ${option.stay.detail}`, ctx);
   if (gc.stay.allowedTypes && !gc.stay.allowedTypes.includes(stay)) {
-    checks.push({ id: "stay", label: "Stay", status: "violated", detail: `${stayLabel} isn’t acceptable to everyone.` });
+    checks.push({ id: "stay", label: "Stay", status: "violated", detail: `${stayLabel} is ruled out by a traveler’s non-negotiable.` });
   } else if (gc.stay.preferredTypes.length > 0 && !gc.stay.preferredTypes.includes(stay)) {
-    checks.push({ id: "stay", label: "Stay", status: "tension", detail: `${stayLabel} isn’t everyone’s first choice.` });
+    checks.push({ id: "stay", label: "Stay", status: "tension", detail: `${stayLabel} isn’t a kind of stay everyone picked (a preference).` });
   } else {
-    checks.push({ id: "stay", label: "Stay", status: "validated", detail: `${stayLabel} works for everyone.` });
+    checks.push({ id: "stay", label: "Stay", status: "validated", detail: `${stayLabel} fits everyone’s choices.` });
   }
   if (gc.stay.ownRoomRequired > 0) {
     checks.push({
@@ -185,10 +252,11 @@ export function validateOption(option: AiOption, gc: GroupConstraints, sourceCou
   checks.push(...dateChecks(option.nights, option.dates.start, option.dates.end, gc));
 
   // Needs: never satisfied on the model's word alone.
-  checks.push(...needsChecks(option.needsAddressed, gc, integrity));
+  const needs = needsChecks(option.needsAddressed, gc, ctx);
+  checks.push(...needs.checks);
 
   // Costs, computed here.
-  const costLines = toCostLines(option.costs, integrity);
+  const costLines = toCostLines(option.costs, ctx);
   const cost = summarizeCosts(costLines, gc.participants);
   const fit = budgetFit(cost, gc.budget);
   checks.push(budgetCheck(fit, cost));
@@ -201,10 +269,15 @@ export function validateOption(option: AiOption, gc: GroupConstraints, sourceCou
     });
   }
 
-  // Remaining references (experiences, stay, overall) are cleaned for integrity tracking.
-  for (const e of option.experiences) cleanRefs(e.sourceRefs, sourceCount, integrity);
-  cleanRefs(option.stay.sourceRefs, sourceCount, integrity);
-  cleanRefs(option.sourceRefs, sourceCount, integrity);
+  const cleaned: AiOption = {
+    ...option,
+    experiences: option.experiences.map((e) => ({ ...e, sourceRefs: supportingRefs(e.sourceRefs, `${e.name} ${e.detail}`, ctx) })),
+    transport: { ...option.transport, sourceRefs: transportRefs },
+    stay: { ...option.stay, sourceRefs: stayRefs },
+    costs: option.costs.map((c, i) => ({ ...c, sourceRefs: costLines[i].sourceRefs })),
+    needsAddressed: option.needsAddressed.map((n, i) => ({ ...n, sourceRefs: needs.cleaned[i].sourceRefs })),
+    sourceRefs: supportingRefs(option.sourceRefs, `${option.summary} ${option.whyItFits.join(" ")}`, ctx),
+  };
 
   return {
     verdict: checks.some((c) => c.status === "violated") ? "rejected" : "recommended",
@@ -212,7 +285,8 @@ export function validateOption(option: AiOption, gc: GroupConstraints, sourceCou
     costLines,
     cost,
     budgetFit: fit,
-    integrity,
+    integrity: ctx.integrity,
+    cleaned,
   };
 }
 
@@ -270,6 +344,24 @@ function formatHours(h: number) {
 export const PACE_ACTIVITY_LIMIT = { relaxed: 2, balanced: 3, packed: 5 } as const;
 const MAX_SCHEDULED_MINUTES_PER_DAY = 13 * 60;
 
+/** Allowances kept from the getaway estimate when the itinerary omits them. */
+export const CARRIED_CATEGORIES = ["contingency", "fees"] as const;
+export const CARRIED_NOTE = "Carried over from the getaway estimate.";
+
+/**
+ * Adds the estimate's contingency and fee lines to an itinerary that left
+ * those categories out entirely, so allowances don't silently disappear.
+ * A category the itinerary does price (even differently) is its own,
+ * explained change, and is compared on the Budget page.
+ */
+export function carryOverAllowances(itinerary: CostLine[], estimate: CostLine[]): CostLine[] {
+  const present = new Set(itinerary.map((l) => l.category));
+  const carried = estimate
+    .filter((l) => (CARRIED_CATEGORIES as readonly string[]).includes(l.category) && !present.has(l.category))
+    .map((l) => ({ ...l, sourceRefs: [], note: CARRIED_NOTE }));
+  return [...itinerary, ...carried];
+}
+
 export type ItineraryValidation = {
   valid: boolean;
   checks: Check[];
@@ -279,14 +371,24 @@ export type ItineraryValidation = {
   cost: CostSummary;
   budgetFit: BudgetFit;
   integrity: SourceIntegrity;
+  /** The itinerary with every citation reduced to supporting sources only. */
+  cleaned: AiItinerary;
 };
 
 export function validateItinerary(
   itinerary: AiItinerary,
   gc: GroupConstraints,
-  context: { nights: number; start: string | null; sourceCount: number },
+  context: {
+    nights: number;
+    start: string | null;
+    sources: EvidenceSource[];
+    /** Destination words, which don't count as evidence. */
+    place?: string[];
+    /** Cost lines of the getaway estimate this itinerary develops. */
+    estimate?: CostLine[];
+  },
 ): ItineraryValidation {
-  const integrity: SourceIntegrity = { sourceCount: context.sourceCount, invalidRefs: 0 };
+  const ctx = evidenceContext(context.sources, context.place ?? []);
   const checks: Check[] = [];
   const repairable: string[] = [];
 
@@ -340,26 +442,22 @@ export function validateItinerary(
     }
   }
 
-  // Needs: meals must account for dietary needs; still unverified.
-  checks.push(
-    ...needsChecks(
-      [...gc.needs.dietary, ...gc.needs.accessibility]
-        .filter((id) => itinerary.mealPlan.toLowerCase().includes(labelOf(DIETARY as never, id as never).toLowerCase()))
-        .map((id) => ({ need: id, how: "Mentioned in the meal plan", sourceRefs: [] })),
-      gc,
-      integrity,
-    ),
-  );
+  // Needs: what the itinerary says it does for each, never treated as verified.
+  const needs = needsChecks(itinerary.needsAddressed, gc, ctx);
+  checks.push(...needs.checks);
 
-  for (const d of itinerary.days) for (const i of d.items) cleanRefs(i.sourceRefs, context.sourceCount, integrity);
+  const days = itinerary.days.map((d) => ({
+    ...d,
+    items: d.items.map((i) => ({ ...i, sourceRefs: supportingRefs(i.sourceRefs, `${i.title} ${i.details}`, ctx) })),
+  }));
 
-  // Costs.
-  const costLines = toCostLines(itinerary.costs, integrity);
+  // Costs, with allowances carried over from the estimate.
+  const own = toCostLines(itinerary.costs, ctx);
+  const costLines = context.estimate ? carryOverAllowances(own, context.estimate) : own;
   const cost = summarizeCosts(costLines, gc.participants);
   const fit = budgetFit(cost, gc.budget);
-  const budget = budgetCheck(fit, cost);
-  checks.push(budget);
-  if (fit === "over_hard") repairable.push("The estimated cost per person is over the hard budget limit; choose cheaper options.");
+  checks.push(budgetCheck(fit, cost));
+  if (fit === "over_hard") repairable.push("The estimated cost per person is over a traveler’s hard budget; choose cheaper options.");
 
   return {
     valid: !checks.some((c) => c.status === "violated"),
@@ -368,6 +466,12 @@ export function validateItinerary(
     costLines,
     cost,
     budgetFit: fit,
-    integrity,
+    integrity: ctx.integrity,
+    cleaned: {
+      ...itinerary,
+      days,
+      costs: itinerary.costs.map((c, i) => ({ ...c, sourceRefs: own[i].sourceRefs })),
+      needsAddressed: itinerary.needsAddressed.map((n, i) => ({ ...n, sourceRefs: needs.cleaned[i].sourceRefs })),
+    },
   };
 }

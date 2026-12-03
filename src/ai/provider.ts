@@ -15,7 +15,17 @@ import type { Usage } from "./pricing";
 
 export type GroundingTool = "search" | "maps";
 
-export type GroundedSource = { ref: number; kind: "web" | "maps"; title: string; url: string };
+export type GroundedSource = {
+  ref: number;
+  kind: "web" | "maps";
+  title: string;
+  url: string;
+  /**
+   * Research text the provider attributed to this source (grounding
+   * supports). Used to check that citations match claims; not persisted.
+   */
+  excerpts?: string[];
+};
 
 export type ResearchRequest = {
   operation: string;
@@ -31,6 +41,8 @@ export type ResearchResult = {
   text: string;
   sources: GroundedSource[];
   queries: string[];
+  /** Google's Search Suggestions HTML (searchEntryPoint.renderedContent), shown unmodified. */
+  searchEntryPoint: string | null;
   usage: Usage;
 };
 

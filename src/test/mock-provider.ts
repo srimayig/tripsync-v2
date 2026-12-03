@@ -10,8 +10,20 @@ import { EMPTY_USAGE, type Usage } from "@/ai/pricing";
 export const USAGE: Usage = { ...EMPTY_USAGE, inputTokens: 1_000, outputTokens: 500, thinkingTokens: 200, latencyMs: 5 };
 
 export const SOURCES: GroundedSource[] = [
-  { ref: 1, kind: "web", title: "Tahoe trip guide", url: "https://example.com/tahoe" },
-  { ref: 2, kind: "web", title: "Cabin rentals", url: "https://example.com/cabins" },
+  {
+    ref: 1,
+    kind: "web",
+    title: "Tahoe trip guide",
+    url: "https://example.com/tahoe",
+    excerpts: ["The Eagle Lake hike is a short climb; the drive from the Bay Area via I-80 takes about 3 hours."],
+  },
+  {
+    ref: 2,
+    kind: "web",
+    title: "Cabin rentals",
+    url: "https://example.com/cabins",
+    excerpts: ["A 3-bedroom cabin near Emerald Bay overlook rents for about $300 a night."],
+  },
 ];
 
 type Step = { data: unknown } | { error: AiError };
@@ -37,7 +49,7 @@ export class MockProvider implements AiProvider {
   async research(r: ResearchRequest) {
     this.calls.push({ kind: "research", operation: r.operation, prompt: r.prompt });
     if (this.research_ instanceof AiError) throw this.research_;
-    return { ...this.research_, queries: ["tahoe cabins"], usage: { ...USAGE, groundedRequests: 1 } };
+    return { ...this.research_, queries: ["tahoe cabins"], searchEntryPoint: null, usage: { ...USAGE, groundedRequests: 1 } };
   }
 
   async generateStructured<T>(r: StructuredRequest<T>) {

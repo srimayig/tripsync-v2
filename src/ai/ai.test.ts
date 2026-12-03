@@ -175,12 +175,16 @@ describe("Gemini adapter (mocked SDK)", () => {
         groundingMetadata: {
           webSearchQueries: ["tahoe cabin prices"],
           groundingChunks: [{ web: { uri: "https://example.com/cabins", title: "Cabins" } }],
-          groundingSupports: [{ segment: { endIndex: 22 }, groundingChunkIndices: [0] }],
+          groundingSupports: [{ segment: { endIndex: 22, text: "Cabins run $200/night." }, groundingChunkIndices: [0] }],
+          searchEntryPoint: { renderedContent: "<div>suggestions</div>" },
         },
       }),
     );
     const r = await new GeminiProvider(CONFIG, client).research({ operation: "r", system: "s", prompt: "p", tool: "search", maxOutputTokens: 100 });
-    expect(r.sources).toEqual([{ ref: 1, kind: "web", title: "Cabins", url: "https://example.com/cabins" }]);
+    expect(r.sources).toEqual([
+      { ref: 1, kind: "web", title: "Cabins", url: "https://example.com/cabins", excerpts: ["Cabins run $200/night."] },
+    ]);
+    expect(r.searchEntryPoint).toBe("<div>suggestions</div>");
     expect(r.text).toBe("Cabins run $200/night. [1]");
     expect(r.usage.groundedRequests).toBe(1);
     expect((generateContent.mock.calls[0][0] as { config: { tools: unknown } }).config.tools).toEqual([{ googleSearch: {} }]);

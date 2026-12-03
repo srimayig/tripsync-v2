@@ -11,15 +11,29 @@ export type RawChunk = {
   web?: { uri?: string; title?: string };
   maps?: { uri?: string; title?: string };
 };
-export type RawSupport = { segment?: { endIndex?: number }; groundingChunkIndices?: number[] };
+export type RawSupport = { segment?: { endIndex?: number; text?: string }; groundingChunkIndices?: number[] };
 
 export const MAX_SOURCES = 30;
+const MAX_EXCERPTS = 3;
+const MAX_EXCERPT_CHARS = 180;
 
-function safeUrl(uri: string | undefined): string | null {
+const TRACKING = /^(utm_\w+|gclid|fbclid|mc_[ce]id|ref|ref_src)$/i;
+
+/**
+ * https only. Normalized so the same page isn't listed twice (fragment,
+ * tracking parameters and a trailing slash removed), while different pages
+ * on the same site, and different provider redirect links, stay distinct:
+ * pages are only merged when their URLs are the same.
+ */
+export function normalizeSourceUrl(uri: string | undefined): string | null {
   if (!uri) return null;
   try {
     const url = new URL(uri);
-    return url.protocol === "https:" && uri.length <= 2048 ? url.toString() : null;
+    if (url.protocol !== "https:" || uri.length > 2048) return null;
+    url.hash = "";
+    for (const key of [...url.searchParams.keys()]) if (TRACKING.test(key)) url.searchParams.delete(key);
+    if (url.pathname.length > 1 && url.pathname.endsWith("/")) url.pathname = url.pathname.slice(0, -1);
+    return url.toString();
   } catch {
     return null;
   }
@@ -39,7 +53,7 @@ export function extractSources(chunks: RawChunk[] | undefined): {
   (chunks ?? []).forEach((chunk, index) => {
     const kind = chunk.web ? "web" : chunk.maps ? "maps" : null;
     const raw = chunk.web ?? chunk.maps;
-    const url = safeUrl(raw?.uri);
+    const url = normalizeSourceUrl(raw?.uri);
     if (!kind || !url) return;
     let ref = refByUrl.get(url);
     if (ref === undefined) {
@@ -51,6 +65,32 @@ export function extractSources(chunks: RawChunk[] | undefined): {
     refByChunk.set(index, ref);
   });
   return { sources, refByChunk };
+}
+
+/**
+ * Attaches, to each source, the research sentences the provider attributed
+ * to it. These describe what the source actually supports, so a citation can
+ * be checked against the claim it's attached to. Not persisted.
+ */
+export function attachExcerpts(
+  sources: GroundedSource[],
+  supports: RawSupport[] | undefined,
+  refByChunk: Map<number, number>,
+): GroundedSource[] {
+  const byRef = new Map<number, string[]>();
+  for (const s of supports ?? []) {
+    const text = s.segment?.text?.replace(/\s+/g, " ").trim();
+    if (!text) continue;
+    for (const i of s.groundingChunkIndices ?? []) {
+      const ref = refByChunk.get(i);
+      if (ref === undefined) continue;
+      const list = byRef.get(ref) ?? [];
+      const excerpt = text.slice(0, MAX_EXCERPT_CHARS);
+      if (list.length < MAX_EXCERPTS && !list.includes(excerpt)) list.push(excerpt);
+      byRef.set(ref, list);
+    }
+  }
+  return sources.map((s) => ({ ...s, excerpts: byRef.get(s.ref) ?? [] }));
 }
 
 /**
@@ -81,8 +121,22 @@ export function annotate(text: string, supports: RawSupport[] | undefined, refBy
   return Buffer.concat(parts).toString("utf8");
 }
 
-/** Numbered list of sources for a prompt: titles only, no URLs to copy. */
+/**
+ * Numbered list of sources for a prompt: titles and what each supports, no
+ * URLs to copy. A source with no excerpts supported nothing specific.
+ */
 export function sourceList(sources: GroundedSource[]): string {
   if (sources.length === 0) return "(no sources were retrieved)";
-  return sources.map((s) => `[${s.ref}] ${s.title} (${s.kind === "maps" ? "Google Maps place" : "web page"})`).join("\n");
+  return sources
+    .map((s) => {
+      const head = `[${s.ref}] ${s.title} (${s.kind === "maps" ? "Google Maps place" : "web page"})`;
+      const ex = s.excerpts ?? [];
+      return `${head}\n    supports: ${ex.length ? ex.map((e) => `"${e}"`).join("; ") : "(nothing specific)"}`;
+    })
+    .join("\n");
+}
+
+/** Google's Search Suggestions HTML, kept only at a plausible size. Rendered sandboxed and unmodified. */
+export function searchEntryPointOf(rendered: string | undefined): string | null {
+  return rendered && rendered.length <= 20_000 ? rendered : null;
 }

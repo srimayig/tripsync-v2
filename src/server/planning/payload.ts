@@ -1,7 +1,7 @@
 import type { ItineraryOutcome, RecommendationOutcome } from "@/ai/pipeline";
-import type { AiOption } from "@/domain/planning/ai-schemas";
 import { toGroupView, type GroupConstraints } from "@/domain/planning/constraints";
 import type { CostLine, CostSummary } from "@/domain/planning/costs";
+import { RESOLUTION_KEYS, redactDeep, type PrivacyContext } from "@/domain/planning/privacy";
 import type { Readiness } from "@/domain/planning/readiness";
 
 /**
@@ -9,11 +9,11 @@ import type { Readiness } from "@/domain/planning/readiness";
  * member, so it contains only group-safe data: validated plan content,
  * real source references, costs, and check outcomes. Never individual
  * budgets, notes or anything tied to a specific traveler.
+ *
+ * AI free text is passed through the privacy boundary (privacy.ts) before
+ * it's stored: sentences that disclose a private budget are replaced.
+ * Source titles/links are provider attribution and stored unmodified.
  */
-
-/** Keeps only references to sources that were actually retrieved. */
-export const keepRefs = (refs: number[], sourceCount: number) =>
-  [...new Set(refs.filter((r) => Number.isInteger(r) && r >= 1 && r <= sourceCount))];
 
 function costRows(lines: CostLine[]) {
   return lines.map((l) => ({
@@ -39,30 +39,22 @@ function costSummary(cost: CostSummary) {
   };
 }
 
-/** The option with every source reference cleaned. Stored so itineraries can build on it. */
-export function cleanOption(option: AiOption, sourceCount: number): AiOption {
-  const k = (refs: number[]) => keepRefs(refs, sourceCount);
-  return {
-    ...option,
-    experiences: option.experiences.map((e) => ({ ...e, sourceRefs: k(e.sourceRefs) })),
-    transport: { ...option.transport, sourceRefs: k(option.transport.sourceRefs) },
-    stay: { ...option.stay, sourceRefs: k(option.stay.sourceRefs) },
-    costs: option.costs.map((c) => ({ ...c, sourceRefs: k(c.sourceRefs) })),
-    needsAddressed: option.needsAddressed.map((n) => ({ ...n, sourceRefs: k(n.sourceRefs) })),
-    sourceRefs: k(option.sourceRefs),
-  };
-}
-
-export function buildRecommendationPayload(outcome: RecommendationOutcome, gc: GroupConstraints, readiness: Readiness) {
-  const n = outcome.sources.length;
+export function buildRecommendationPayload(
+  outcome: RecommendationOutcome,
+  gc: GroupConstraints,
+  readiness: Readiness,
+  privacy: PrivacyContext,
+) {
+  const r = <T,>(value: T) => redactDeep(value, privacy, RESOLUTION_KEYS);
   // Recommended options first, then rejected ones (kept for transparency).
   const ordered = [...outcome.options].sort(
     (a, b) => Number(a.validation.verdict === "rejected") - Number(b.validation.verdict === "rejected"),
   );
   return {
     summary: {
-      assumptions: outcome.assumptions,
-      aiBlockers: outcome.aiBlockers,
+      assumptions: r(outcome.assumptions),
+      aiBlockers: r(outcome.aiBlockers),
+      searchEntryPoint: outcome.searchEntryPoint,
       searchQueries: outcome.queries,
       group: toGroupView(gc),
       participation: {
@@ -75,45 +67,48 @@ export function buildRecommendationPayload(outcome: RecommendationOutcome, gc: G
     sources: outcome.sources.map((s) => ({ ref: s.ref, kind: s.kind, title: s.title, url: s.url })),
     options: ordered.map(({ option, validation, duplicate }) => ({
       verdict: validation.verdict,
-      title: option.title,
+      title: r(option.title),
       destination: option.destination,
       region: option.region,
-      content: { ...cleanOption(option, n), duplicate },
+      content: { ...r(option), duplicate },
       validation: {
-        checks: validation.checks,
+        checks: r(validation.checks),
         invalidSourceRefs: validation.integrity.invalidRefs,
+        unsupportedSourceRefs: validation.integrity.unsupportedRefs,
         cost: costSummary(validation.cost),
       },
       per_person_cents: validation.cost.perPersonCents > 0 ? validation.cost.perPersonCents : null,
       cost_completeness: validation.cost.completeness,
       budget_fit: validation.budgetFit,
-      costs: costRows(validation.costLines),
+      costs: r(costRows(validation.costLines)),
     })),
   };
 }
 
-export function buildItineraryPayload(outcome: ItineraryOutcome) {
-  const n = outcome.sources.length;
+export function buildItineraryPayload(outcome: ItineraryOutcome, privacy: PrivacyContext) {
+  const r = <T,>(value: T) => redactDeep(value, privacy);
   const { itinerary, validation } = outcome;
   return {
     status: validation.valid ? "valid" : "needs_review",
-    overview: {
+    overview: r({
       title: itinerary.title,
       overview: itinerary.overview,
       mealPlan: itinerary.mealPlan,
+      needsAddressed: itinerary.needsAddressed,
       verificationNeeded: itinerary.verificationNeeded,
       days: itinerary.days.map((d) => ({ day: d.day, date: d.date, theme: d.theme })),
       repaired: outcome.repaired,
-    },
+    }),
     validation: {
-      checks: validation.checks,
+      checks: r(validation.checks),
       invalidSourceRefs: validation.integrity.invalidRefs,
+      unsupportedSourceRefs: validation.integrity.unsupportedRefs,
       cost: costSummary(validation.cost),
     },
     per_person_cents: validation.cost.perPersonCents > 0 ? validation.cost.perPersonCents : null,
     cost_completeness: validation.cost.completeness,
     budget_fit: validation.budgetFit,
-    items: itinerary.days.flatMap((d) =>
+    items: r(itinerary.days.flatMap((d) =>
       d.items.map((item, i) => ({
         day: d.day,
         date: d.date,
@@ -124,10 +119,10 @@ export function buildItineraryPayload(outcome: ItineraryOutcome) {
         details: item.details,
         duration_minutes: item.durationMinutes,
         optional: item.optional,
-        source_refs: keepRefs(item.sourceRefs, n),
+        source_refs: item.sourceRefs,
       })),
-    ),
-    costs: costRows(validation.costLines),
+    )),
+    costs: r(costRows(validation.costLines)),
     sources: outcome.sources.map((s) => ({ ref: s.ref, kind: s.kind, title: s.title, url: s.url })),
   };
 }

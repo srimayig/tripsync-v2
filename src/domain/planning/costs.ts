@@ -196,19 +196,25 @@ export function budgetFit(summary: CostSummary, limits: BudgetLimits): BudgetFit
  * or by how much, so no one's budget can be inferred from it.
  */
 export const BUDGET_FIT_COPY: Record<BudgetFit, { label: string; detail: string }> = {
-  fits: { label: "Within everyone’s budget", detail: "Checked privately against every traveler’s budget." },
+  fits: {
+    label: "Estimated cost fits everyone’s budget",
+    detail: "Based on estimated costs, checked privately against every traveler’s budget. Real prices may differ.",
+  },
   stretch: {
-    label: "A small stretch for some",
-    detail: "Within every hard limit, but a little above someone’s preferred budget.",
+    label: "Estimated cost is a small stretch for some",
+    detail: "Based on estimated costs: within every hard limit, but a little above someone’s preferred budget.",
   },
   over_preferred: {
-    label: "Above some preferred budgets",
-    detail: "Within every hard limit, but well above at least one traveler’s preferred budget.",
+    label: "Estimated cost is above some preferred budgets",
+    detail: "Based on estimated costs: within every hard limit, but well above at least one traveler’s preferred budget.",
   },
-  over_hard: { label: "Over a traveler’s hard limit", detail: "Not affordable for at least one traveler." },
+  over_hard: {
+    label: "Estimated cost is over a traveler’s hard limit",
+    detail: "Based on estimated costs, this isn’t affordable for at least one traveler.",
+  },
   unknown: {
-    label: "Can’t confirm yet",
-    detail: "Some costs are still unknown, so affordability can’t be confirmed.",
+    label: "Can’t confirm fit yet",
+    detail: "Some costs are still unknown, so fit with everyone’s budget can’t be confirmed.",
   },
 };
 
@@ -226,4 +232,113 @@ export function roundEstimate(cents: Cents): Cents {
 export function dollarsToCents(dollars: number | null): Cents | null {
   if (dollars === null || !Number.isFinite(dollars) || dollars < 0) return null;
   return Math.round(dollars) * 100;
+}
+
+// ---------------------------------------------------------------------------
+// Displayed cost tables that add up
+// ---------------------------------------------------------------------------
+
+/** Whole dollars, rounded up so a displayed share never understates. */
+const ceilDollars = (cents: Cents) => Math.ceil(cents / 100);
+
+export type CostRow = {
+  line: CostLine;
+  /** Each person's share in whole dollars, or null when unknown. */
+  perPersonDollars: number | null;
+  /** For shared lines, the group total in whole dollars. */
+  sharedTotalDollars: number | null;
+  /** True only when the line is priced at exactly $0 (genuinely free). */
+  free: boolean;
+  /** True when this line repeats an earlier one and isn't counted. */
+  duplicate: boolean;
+};
+
+export type CostTableView = {
+  rows: CostRow[];
+  /** Sum of the displayed per-person rows, so the table always reconciles. */
+  perPersonDollars: number;
+  completeness: "complete" | "partial";
+  missingCategories: CostCategory[];
+  /** Whether taxes and fees have an amount (they're often not itemized). */
+  feesPriced: boolean;
+};
+
+/**
+ * What a cost table shows. Every row is whole dollars and the total is the
+ * sum of the rows shown, so the numbers on screen always add up. (The
+ * total can be up to $1 per line above the to-the-cent figure, never below.)
+ */
+export function costTable(lines: readonly CostLine[], participants: number): CostTableView {
+  const summary = summarizeCosts(lines, participants);
+  const dupes = new Set(summary.duplicates);
+  const rows = lines.map((line): CostRow => {
+    const known = line.amountCents !== null && line.evidence !== "unknown";
+    const shareCents = !known ? null : line.allocation === "shared" ? shareOf(line.amountCents!, participants) : line.amountCents!;
+    return {
+      line,
+      perPersonDollars: shareCents === null ? null : ceilDollars(shareCents),
+      sharedTotalDollars: known && line.allocation === "shared" ? ceilDollars(line.amountCents!) : null,
+      free: known && line.amountCents === 0,
+      duplicate: dupes.has(line),
+    };
+  });
+  return {
+    rows,
+    perPersonDollars: rows.reduce((t, r) => t + (r.duplicate ? 0 : (r.perPersonDollars ?? 0)), 0),
+    completeness: summary.completeness,
+    missingCategories: summary.missingCategories,
+    feesPriced: summary.byCategory.fees.perPersonCents > 0 || lines.some((l) => l.category === "fees" && l.amountCents === 0),
+  };
+}
+
+/** "5 estimates", "1 estimate with a source", "2 unknown costs". */
+export function evidenceCount(level: Evidence, n: number): string {
+  const forms: Record<Evidence, [string, string]> = {
+    unknown: ["unknown cost", "unknown costs"],
+    estimated: ["estimate", "estimates"],
+    source_supported: ["estimate with a source", "estimates with sources"],
+    verified: ["verified price", "verified prices"],
+    confirmed: ["booked cost", "booked costs"],
+  };
+  return `${n} ${forms[level][n === 1 ? 0 : 1]}`;
+}
+
+export type CategoryChange = {
+  category: CostCategory;
+  /** Per-person estimate in whole dollars, or null if not priced / unknown. */
+  before: number | null;
+  after: number | null;
+  /** after − before when both are known. */
+  change: number | null;
+  /** Whether either side has an unknown line in this category. */
+  uncertain: boolean;
+};
+
+/**
+ * Deterministic, category-by-category comparison of two estimates (e.g. the
+ * getaway estimate and the itinerary built from it), so differences are
+ * explained by data rather than by the AI.
+ */
+export function compareCategories(before: readonly CostLine[], after: readonly CostLine[], participants: number): CategoryChange[] {
+  const a = summarizeCosts(before, participants).byCategory;
+  const b = summarizeCosts(after, participants).byCategory;
+  const value = (c: CategoryTotal) => (c.lines === 0 || (c.unknown && c.perPersonCents === 0) ? null : ceilDollars(c.perPersonCents));
+  return COST_CATEGORIES.filter((c) => a[c].lines > 0 || b[c].lines > 0).map((category) => {
+    const x = value(a[category]);
+    const y = value(b[category]);
+    return {
+      category,
+      before: x,
+      after: y,
+      change: x !== null && y !== null ? y - x : null,
+      uncertain: a[category].unknown || b[category].unknown,
+    };
+  });
+}
+
+/** "+$12", "−$30", "No change", or "—" when either side isn't priced. */
+export function formatChange(change: number | null): string {
+  if (change === null) return "—";
+  if (change === 0) return "No change";
+  return `${change > 0 ? "+" : "−"}$${Math.abs(change).toLocaleString("en-US")}`;
 }

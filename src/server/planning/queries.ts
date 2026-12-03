@@ -5,6 +5,7 @@ import { aiOption, type AiOption } from "@/domain/planning/ai-schemas";
 import type { GroupView } from "@/domain/planning/constraints";
 import { COST_CATEGORIES, EVIDENCE_LEVELS, type BudgetFit, type CostLine } from "@/domain/planning/costs";
 import { parseRevision, staleReasons, type InputSnapshot } from "@/domain/planning/freshness";
+import { RESOLUTION_KEYS, redactDeep } from "@/domain/planning/privacy";
 import type { Check } from "@/domain/planning/validate";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -12,7 +13,19 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * Read models for Trip HQ planning screens. Every query runs as the signed-in
  * user, so RLS limits results to trips they belong to. Stored JSON is parsed
  * defensively: anything unexpected is dropped rather than rendered.
+ *
+ * AI text is passed through the privacy boundary again on read. New output
+ * was already redacted (with the private figures) before it was stored; this
+ * pass (which can't see private figures) also protects output stored before
+ * that, by removing amounts stated in budget terms.
  */
+
+/** Read-time privacy pass over everything except sources (provider attribution). */
+function shared<T extends object>(view: T): T {
+  if (!("sources" in view)) return redactDeep(view, null, RESOLUTION_KEYS);
+  const { sources, ...rest } = view;
+  return { ...redactDeep(rest, null, RESOLUTION_KEYS), sources } as T;
+}
 
 export type Source = { ref: number; kind: "web" | "maps"; title: string; url: string };
 
@@ -47,6 +60,8 @@ export type RecommendationSetView = {
   assumptions: string[];
   aiBlockers: { title: string; detail: string; resolutions: string[] }[];
   searchQueries: string[];
+  /** Google Search Suggestions HTML from grounding, shown unmodified. Null for older sets. */
+  searchEntryPoint: string | null;
   group: GroupView | null;
   participation: { expected: number | null; joined: number; submitted: number; everyoneIn: boolean } | null;
   options: OptionView[];
@@ -56,7 +71,7 @@ export type RecommendationSetView = {
 const checkSchema = z.object({
   id: z.string(),
   label: z.string(),
-  status: z.enum(["validated", "evidence", "unresolved", "tension", "violated"]),
+  status: z.enum(["validated", "evidence", "planned", "unresolved", "tension", "violated"]),
   detail: z.string(),
 });
 
@@ -174,7 +189,7 @@ export const getLatestRecommendations = cache(async (tripId: string): Promise<Re
 
   const summary = (set.summary ?? {}) as Record<string, unknown>;
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-  return {
+  return shared({
     id: set.id,
     createdAt: set.created_at,
     model: set.model,
@@ -186,6 +201,7 @@ export const getLatestRecommendations = cache(async (tripId: string): Promise<Re
       .catch([])
       .parse(summary.aiBlockers),
     searchQueries: strings(summary.searchQueries),
+    searchEntryPoint: typeof summary.searchEntryPoint === "string" ? summary.searchEntryPoint : null,
     group: (summary.group as GroupView | undefined) ?? null,
     participation: (summary.participation as RecommendationSetView["participation"]) ?? null,
     options: (options ?? []).map((o) => {
@@ -211,7 +227,7 @@ export const getLatestRecommendations = cache(async (tripId: string): Promise<Re
       };
     }),
     sources: (sources ?? []).flatMap((s) => (sourceRow.safeParse(s).success ? [s as Source] : [])),
-  };
+  });
 });
 
 export const getSelection = cache(async (tripId: string) => {
@@ -229,13 +245,13 @@ export const getSelection = cache(async (tripId: string) => {
     | undefined;
   const parsed = aiOption.safeParse(option?.content);
   if (!option || !parsed.success) return null;
-  return {
+  return shared({
     optionId: data.option_id as string,
     selectedAt: data.selected_at as string,
     title: option.title,
     destination: option.destination,
     option: parsed.data,
-  };
+  });
 });
 
 export type ItineraryItemView = {
@@ -262,6 +278,7 @@ export type ItineraryView = {
   title: string;
   overview: string;
   mealPlan: string;
+  needsAddressed: { need: string; how: string; sourceRefs: number[] }[];
   verificationNeeded: string[];
   days: { day: number; date: string | null; theme: string }[];
   repaired: boolean;
@@ -278,6 +295,10 @@ const overviewSchema = z.object({
   title: z.string(),
   overview: z.string(),
   mealPlan: z.string(),
+  needsAddressed: z
+    .array(z.object({ need: z.string(), how: z.string(), sourceRefs: z.array(z.number().int()) }))
+    .catch([])
+    .default([]),
   verificationNeeded: z.array(z.string()),
   days: z.array(z.object({ day: z.number().int(), date: z.string().nullable(), theme: z.string() })),
   repaired: z.boolean(),
@@ -315,7 +336,7 @@ export const getLatestItinerary = cache(async (tripId: string): Promise<Itinerar
     getPlanningSnapshot(tripId),
   ]);
 
-  return {
+  return shared({
     id: it.id,
     optionId: it.option_id,
     version: it.version,
@@ -345,5 +366,23 @@ export const getLatestItinerary = cache(async (tripId: string): Promise<Itinerar
       return r.success ? [toCostLine(r.data)] : [];
     }),
     sources: (sources ?? []).flatMap((s) => (sourceRow.safeParse(s).success ? [s as Source] : [])),
-  };
+  });
+});
+
+/** The getaway estimate's cost lines for an option, to compare with an itinerary built from it. */
+export const getOptionCosts = cache(async (optionId: string): Promise<CostLine[]> => {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("plan_cost_items")
+    .select("category, label, allocation, amount_cents, evidence, source_refs, note, position")
+    .eq("option_id", optionId)
+    .order("position");
+  if (schemaMissing(error)) return [];
+  if (error) throw new Error(`Failed to load option costs: ${error.message}`);
+  return shared({
+    lines: (data ?? []).flatMap((c) => {
+      const r = costRow.safeParse(c);
+      return r.success ? [toCostLine(r.data)] : [];
+    }),
+  }).lines;
 });

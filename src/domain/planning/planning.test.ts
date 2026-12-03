@@ -12,7 +12,8 @@ import {
 import { nearDuplicateIndexes } from "./distinct";
 import { parseRevision, snapshotRevision, staleReasons } from "./freshness";
 import { groupReadiness, partialPlanningNotice, participationSummary } from "./readiness";
-import { toCostLines, validateItinerary, validateOption } from "./validate";
+import { evidenceContext, toCostLines, validateItinerary, validateOption } from "./validate";
+import { SOURCES } from "@/test/mock-provider";
 import { OPEN_TRIP, TAHOE_TRIP, form, itinerary, option, participant } from "@/test/planning-fixtures";
 import { deriveStage } from "@/domain/trip/stage";
 
@@ -173,8 +174,9 @@ describe("group constraints", () => {
     ]);
     const brief = JSON.stringify(toAiBrief(gc));
     expect(brief).not.toMatch(/EpiPen|Knee surgery|@|user|email|name/i);
-    expect(toAiBrief(gc).budgetPerPersonUsd).toEqual({ hardMax: 333, preferredMax: 333 });
-    expect(toAiBrief(gc).mustAccommodate.dietary.length).toBe(1);
+    expect(toAiBrief(gc).hardRequirements.maxBudgetPerPersonUsd).toBe(333);
+    expect(toAiBrief(gc).preferences.targetBudgetPerPersonUsd).toBe(333);
+    expect(toAiBrief(gc).hardRequirements.mustAccommodate.dietary.length).toBe(1);
   });
 
   it("shows members no budgets, notes or counts of needs", () => {
@@ -192,7 +194,7 @@ describe("option validation", () => {
   const gc = buildGroupConstraints(OPEN_TRIP, [participant({ budgetDollars: 600 }), participant({ budgetDollars: 600 })]);
 
   it("recommends an option that meets every hard constraint", () => {
-    const v = validateOption(option(), gc, 2);
+    const v = validateOption(option(), gc, SOURCES);
     expect(v.verdict).toBe("recommended");
     expect(v.cost.perPersonCents).toBe(6_000 + 30_000 + 6_000);
     expect(v.budgetFit).toBe("fits");
@@ -200,7 +202,7 @@ describe("option validation", () => {
 
   it("rejects an option over a traveler's hard budget", () => {
     const tight = buildGroupConstraints(OPEN_TRIP, [participant({ budgetDollars: 300, budgetIsHard: true }), participant()]);
-    const v = validateOption(option(), tight, 2);
+    const v = validateOption(option(), tight, SOURCES);
     expect(v.budgetFit).toBe("over_hard");
     expect(v.verdict).toBe("rejected");
   });
@@ -209,20 +211,20 @@ describe("option validation", () => {
     const strict = buildGroupConstraints(OPEN_TRIP, [
       participant({ transportModes: ["transit"], driverRole: null, nonNegotiables: ["transport_modes"], avoid: "Tahoe" }),
     ]);
-    const v = validateOption(option(), strict, 2);
+    const v = validateOption(option(), strict, SOURCES);
     expect(v.checks.filter((c) => c.status === "violated").map((c) => c.id).sort()).toEqual(["exclusions", "transport"]);
   });
 
   it("rejects options outside a fixed destination the group is set on", () => {
     const fixed = buildGroupConstraints({ destinationMode: "known", destination: "Yosemite" }, [participant({ openToAlternatives: false })]);
-    expect(validateOption(option(), fixed, 2).verdict).toBe("rejected");
+    expect(validateOption(option(), fixed, SOURCES).verdict).toBe("rejected");
   });
 
   it("never marks travel time or needs as validated on the model's word", () => {
     const needs = buildGroupConstraints(OPEN_TRIP, [participant({ dietary: ["vegan"] })]);
-    const v = validateOption(option({ needsAddressed: [{ need: "vegan", how: "Vegan cafes nearby", sourceRefs: [] }] }), needs, 2);
+    const v = validateOption(option({ needsAddressed: [{ need: "vegan", how: "Vegan cafes nearby", sourceRefs: [] }] }), needs, SOURCES);
     expect(v.checks.find((c) => c.id === "travel_time")?.status).not.toBe("validated");
-    expect(v.checks.find((c) => c.id === "need:vegan")?.status).toBe("unresolved");
+    expect(v.checks.find((c) => c.id === "need:vegan")?.status).toBe("planned");
   });
 
   it("drops fabricated source references and downgrades unsupported evidence", () => {
@@ -231,7 +233,7 @@ describe("option validation", () => {
         costs: [{ category: "lodging", label: "Cabin", allocation: "shared", amountUsd: 600, evidence: "source_supported", sourceRefs: [9], note: "" }],
       }),
       gc,
-      2,
+      SOURCES,
     );
     expect(v.integrity.invalidRefs).toBeGreaterThan(0);
     expect(v.costLines[0]).toMatchObject({ evidence: "estimated", sourceRefs: [] });
@@ -240,7 +242,7 @@ describe("option validation", () => {
   it("treats a cost with no amount as unknown, whatever the model claimed", () => {
     const lines = toCostLines(
       [{ category: "food", label: "Food", allocation: "per_person", amountUsd: null, evidence: "estimated", sourceRefs: [], note: "" }],
-      { sourceCount: 0, invalidRefs: 0 },
+      evidenceContext([]),
     );
     expect(lines[0]).toMatchObject({ amountCents: null, evidence: "unknown" });
   });
@@ -252,7 +254,7 @@ describe("option validation", () => {
 
 describe("itinerary validation", () => {
   const gc = buildGroupConstraints(OPEN_TRIP, [participant({ pace: "relaxed" })]);
-  const ctx = { nights: 2, start: "2027-03-06", sourceCount: 2 };
+  const ctx = { nights: 2, start: "2027-03-06", sources: SOURCES };
 
   it("accepts a well-formed, well-paced itinerary", () => {
     const v = validateItinerary(itinerary(), gc, ctx);

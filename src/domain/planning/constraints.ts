@@ -240,8 +240,8 @@ export function buildGroupConstraints(trip: PlanningTrip, participants: Planning
   if (allowedModes && allowedModes.length === 0) {
     blockers.push({
       id: "transport",
-      title: "No way of getting there works for everyone",
-      detail: "Travelers who limited how they’ll travel picked options with no overlap.",
+      title: "No shared way of getting there within the hard transport limits",
+      detail: "Travelers who made how they travel non-negotiable picked options with no overlap.",
       resolutions: [
         "Ask travelers to accept another way of getting there.",
         "Let travelers arrive separately by their own preferred mode.",
@@ -254,8 +254,8 @@ export function buildGroupConstraints(trip: PlanningTrip, participants: Planning
   if (onlyDriving && allAnsweredDriving && !anyDriver) {
     blockers.push({
       id: "drivers",
-      title: "Driving is the only option, but nobody can drive",
-      detail: "Every traveler who checked in is a passenger.",
+      title: "Only driving fits, but no one who checked in can drive",
+      detail: "Driving is the only way of getting there everyone picked, and every traveler who checked in is a passenger.",
       resolutions: ["Allow train, bus or flights.", "Wait for a traveler who can drive to check in."],
     });
   } else if (onlyDriving && carsAvailable === 0 && driversWithoutCar > 0) {
@@ -275,8 +275,8 @@ export function buildGroupConstraints(trip: PlanningTrip, participants: Planning
   if (allowedTypes && allowedTypes.length === 0) {
     blockers.push({
       id: "stay",
-      title: "No kind of stay works for everyone",
-      detail: "Travelers who limited where they’ll stay picked options with no overlap.",
+      title: "No shared kind of stay within the hard limits",
+      detail: "Travelers who made where they stay non-negotiable picked options with no overlap.",
       resolutions: ["Ask travelers to accept another kind of stay.", "Split lodging across two places nearby."],
     });
   }
@@ -357,63 +357,61 @@ const labels = (ids: readonly string[], options: readonly { id: string; label: s
 
 /**
  * The minimum the AI needs to plan. No names, ids, emails, free-text notes or
- * per-traveler records. Budgets are only the binding limits (lowest hard
- * ceiling and lowest preferred budget), which the plan must respect.
+ * per-traveler records. Split into what MUST hold (hard requirements, from
+ * travelers' non-negotiables and needs) and what the group merely PREFERS,
+ * so a preference (e.g. "everyone's OK with flying") is never treated as a
+ * requirement. Budgets are only the binding limits, needed to plan within
+ * them; the AI is told never to repeat them, and code redacts them anyway
+ * (privacy.ts).
  */
 export function toAiBrief(gc: GroupConstraints) {
+  const fixed = gc.destination.mode === "known" ? gc.destination.fixed : null;
   return {
     travelers: gc.participants,
-    destination:
-      gc.destination.mode === "known"
-        ? { fixed: gc.destination.fixed, alternativesAllowed: gc.destination.alternativesAllowed }
+    hardRequirements: {
+      destination: fixed ? { fixed, alternativesAllowed: gc.destination.alternativesAllowed } : "open",
+      mustAvoidPlaces: gc.destination.excluded.slice(0, 10),
+      mustFitWithinDates: gc.dates.hardWindow,
+      maxBudgetPerPersonUsd: dollars(gc.budget.hardCeilingCents),
+      allowedTransportModes: gc.transport.allowedModes ?? "any",
+      maxOneWayHours: gc.transport.maxHoursHard,
+      allowedStayTypes: gc.stay.allowedTypes ?? "any",
+      travelersNeedingOwnRoom: gc.stay.ownRoomRequired,
+      mustAccommodate: {
+        dietary: labels(gc.needs.dietary, DIETARY),
+        accessibility: labels(gc.needs.accessibility, ACCESSIBILITY),
+      },
+    },
+    preferences: {
+      destination: fixed
+        ? null
         : {
-            open: true,
             landscapes: gc.destination.landscapes.slice(0, 5).map((c) => `${c.label} (${c.count})`),
             wishlist: gc.destination.wishlist.slice(0, 8),
           },
-    mustAvoidPlaces: gc.destination.excluded.slice(0, 10),
-    departingFrom: gc.departures.slice(0, 8),
-    dates: {
       nights: gc.dates.targetNights,
       acceptableNights: gc.dates.nightsRange,
-      window: gc.dates.window
+      bestDateWindow: gc.dates.window
         ? { start: gc.dates.window.start, end: gc.dates.window.end, worksFor: `${gc.dates.window.available} of ${gc.dates.window.outOf}` }
         : null,
-      mustFitWithin: gc.dates.hardWindow,
-      travelersWithoutDates: gc.dates.undecidedCount,
-    },
-    budgetPerPersonUsd: {
-      hardMax: dollars(gc.budget.hardCeilingCents),
-      preferredMax: dollars(gc.budget.softTargetCents),
-    },
-    transport: {
-      allowedModes: gc.transport.allowedModes,
-      preferredModes: gc.transport.preferredModes,
-      carsAvailable: gc.transport.carsAvailable,
-      driversWithoutCar: gc.transport.driversWithoutCar,
-      maxOneWayHoursHard: gc.transport.maxHoursHard,
-      maxOneWayHoursPreferred: gc.transport.maxHoursPreferred,
-    },
-    stay: {
-      allowedTypes: gc.stay.allowedTypes,
-      preferredTypes: gc.stay.preferredTypes,
-      travelersNeedingOwnRoom: gc.stay.ownRoomRequired,
-    },
-    interests: {
+      targetBudgetPerPersonUsd: dollars(gc.budget.softTargetCents),
+      transportModesEveryoneAccepts: gc.transport.preferredModes,
+      preferredMaxOneWayHours: gc.transport.maxHoursPreferred,
+      stayTypesEveryoneAccepts: gc.stay.preferredTypes,
       vibes: gc.interests.atmospheres.slice(0, 6).map((c) => `${c.label} (${c.count})`),
       activities: gc.interests.activities.slice(0, 10).map((c) => `${c.label} (${c.count})`),
       pace: gc.interests.pace.map((c) => `${c.label} (${c.count})`),
-    },
-    mustAccommodate: {
-      dietary: labels(gc.needs.dietary, DIETARY),
-      accessibility: labels(gc.needs.accessibility, ACCESSIBILITY),
-    },
-    priorities: {
       spending: lean(gc.tradeoffs.cost_vs_comfort, "spend less", "stay nicer"),
       distance: lean(gc.tradeoffs.near_vs_far, "closer to home", "better destination"),
       energy: lean(gc.tradeoffs.do_vs_rest, "do more", "rest more"),
     },
-    knownTensions: gc.tensions.map((t) => t.title),
+    context: {
+      departingFrom: gc.departures.slice(0, 8),
+      carsAvailable: gc.transport.carsAvailable,
+      driversWithoutCar: gc.transport.driversWithoutCar,
+      travelersWithoutDates: gc.dates.undecidedCount,
+      knownTensions: gc.tensions.map((t) => t.title),
+    },
   };
 }
 

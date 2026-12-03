@@ -1,13 +1,12 @@
-import { AlertTriangle, CheckCircle2, CircleDashed, CircleHelp, ExternalLink, FileSearch, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDashed, CircleDot, CircleHelp, ExternalLink, FileSearch, XCircle } from "lucide-react";
 import { Pill } from "@/components/ui/primitives";
 import type { Blocker } from "@/domain/planning/constraints";
 import {
   BUDGET_FIT_COPY,
   COST_CATEGORY_LABEL,
   EVIDENCE_LABEL,
+  costTable,
   roundEstimate,
-  shareOf,
-  summarizeCosts,
   type BudgetFit,
   type CostLine,
 } from "@/domain/planning/costs";
@@ -30,7 +29,11 @@ const FIT_TONE: Record<BudgetFit, "forest" | "sun" | "terracotta" | "neutral"> =
 };
 
 export function BudgetFitPill({ fit }: { fit: BudgetFit }) {
-  return <Pill tone={FIT_TONE[fit]}>{BUDGET_FIT_COPY[fit].label}</Pill>;
+  return (
+    <span title={BUDGET_FIT_COPY[fit].detail}>
+      <Pill tone={FIT_TONE[fit]}>{BUDGET_FIT_COPY[fit].label}</Pill>
+    </span>
+  );
 }
 
 export function PerPerson({
@@ -55,7 +58,8 @@ export function PerPerson({
 
 const CHECK_ICON: Record<CheckStatus, { icon: typeof CheckCircle2; className: string; label: string }> = {
   validated: { icon: CheckCircle2, className: "text-forest", label: "Checked" },
-  evidence: { icon: FileSearch, className: "text-ocean", label: "Supported by sources" },
+  evidence: { icon: FileSearch, className: "text-ocean", label: "A source mentions this, not verified" },
+  planned: { icon: CircleDot, className: "text-ocean", label: "Planned, not verified" },
   unresolved: { icon: CircleHelp, className: "text-ink-faint", label: "Not confirmed yet" },
   tension: { icon: AlertTriangle, className: "text-sun", label: "Tradeoff" },
   violated: { icon: XCircle, className: "text-terracotta", label: "Fails" },
@@ -104,8 +108,10 @@ export function Refs({ refs, sources }: { refs: number[]; sources: Source[] }) {
   );
 }
 
+const dollars = (n: number) => formatUsd(n * 100);
+
 export function CostTable({ lines, participants, sources }: { lines: CostLine[]; participants: number; sources: Source[] }) {
-  const summary = summarizeCosts(lines, participants);
+  const table = costTable(lines, participants);
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
@@ -119,52 +125,83 @@ export function CostTable({ lines, participants, sources }: { lines: CostLine[];
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {lines.map((l, i) => {
-            const share =
-              l.amountCents === null ? null : l.allocation === "shared" ? shareOf(l.amountCents, participants) : l.amountCents;
-            return (
-              <tr key={i}>
-                <td className="py-2.5 pr-4">
-                  <span className="text-ink">{l.label}</span>
-                  <Refs refs={l.sourceRefs} sources={sources} />
-                  <span className="block text-xs text-ink-faint">{COST_CATEGORY_LABEL[l.category]}</span>
-                </td>
-                <td className="py-2.5 pr-4 text-ink-muted">
-                  {l.allocation === "shared" ? `Shared: ${approx(l.amountCents)} ÷ ${participants}` : "Each person"}
-                </td>
-                <td className="py-2.5 pr-4">
-                  <span className={cn("text-xs", l.evidence === "unknown" ? "text-terracotta-ink" : "text-ink-muted")}>
-                    {EVIDENCE_LABEL[l.evidence]}
-                  </span>
-                </td>
-                <td className="py-2.5 text-right tabular-nums">{approx(share)}</td>
-              </tr>
-            );
-          })}
+          {table.rows.map(({ line: l, perPersonDollars, sharedTotalDollars, free, duplicate }, i) => (
+            <tr key={i} className={duplicate ? "text-ink-faint line-through" : undefined}>
+              <td className="py-2.5 pr-4">
+                <span className="text-ink">{l.label}</span>
+                <Refs refs={l.sourceRefs} sources={sources} />
+                <span className="block text-xs text-ink-faint">
+                  {COST_CATEGORY_LABEL[l.category]}
+                  {l.note ? ` · ${l.note}` : ""}
+                  {duplicate ? " · repeated line, not counted" : ""}
+                </span>
+              </td>
+              <td className="py-2.5 pr-4 text-ink-muted">
+                {l.allocation === "shared"
+                  ? sharedTotalDollars === null
+                    ? "Shared by the group"
+                    : `${dollars(sharedTotalDollars)} total ÷ ${participants} = ${dollars(perPersonDollars ?? 0)} each`
+                  : "Each person"}
+              </td>
+              <td className="py-2.5 pr-4">
+                <span className={cn("text-xs", l.evidence === "unknown" ? "text-terracotta-ink" : "text-ink-muted")}>
+                  {EVIDENCE_LABEL[l.evidence]}
+                </span>
+              </td>
+              <td className="py-2.5 text-right tabular-nums">
+                {perPersonDollars === null ? (
+                  <span className="text-terracotta-ink">Unknown</span>
+                ) : free ? (
+                  "Free"
+                ) : (
+                  dollars(perPersonDollars)
+                )}
+              </td>
+            </tr>
+          ))}
         </tbody>
         <tfoot>
           <tr className="border-t-2 border-ink/20 font-medium">
             <td colSpan={3} className="py-3">
-              Total per person{summary.completeness === "partial" ? " (incomplete)" : ""}
+              Estimated total per person{table.completeness === "partial" ? " (known costs only)" : ""}
             </td>
-            <td className="py-3 text-right tabular-nums">{approx(summary.perPersonCents)}</td>
+            <td className="py-3 text-right tabular-nums">{dollars(table.perPersonDollars)}</td>
           </tr>
         </tfoot>
       </table>
-      {summary.missingCategories.length > 0 ? (
+      {table.missingCategories.length > 0 ? (
         <p className="mt-2 text-xs text-terracotta-ink">
-          No estimate yet for: {summary.missingCategories.map((c) => COST_CATEGORY_LABEL[c].toLowerCase()).join(", ")}.
+          No estimate yet for: {table.missingCategories.map((c) => COST_CATEGORY_LABEL[c].toLowerCase()).join(", ")}.
+        </p>
+      ) : null}
+      {!table.feesPriced ? (
+        <p className="mt-2 text-xs text-ink-muted">
+          Taxes and booking fees aren’t itemized here and may add to the total.
         </p>
       ) : null}
       <p className="mt-2 text-xs text-ink-faint">
-        Estimates from public information, rounded. Not live prices or availability. Totals are calculated by TripSync,
-        not the AI.
+        Estimates from public information, in whole dollars (shares rounded up), so rows add up to the total. Not live
+        prices or availability. Totals are calculated by TripSync, not the AI.
       </p>
     </div>
   );
 }
 
-export function SourcesList({ sources, queries = [] }: { sources: Source[]; queries?: string[] }) {
+/**
+ * Sources from Google grounding. Google's Search Suggestions (when present)
+ * are shown exactly as provided, in a sandboxed frame so their markup can't
+ * touch the page; links in it open in a new tab. "Google Maps" attribution
+ * is shown unmodified and marked not to be translated.
+ */
+export function SourcesList({
+  sources,
+  queries = [],
+  searchEntryPoint = null,
+}: {
+  sources: Source[];
+  queries?: string[];
+  searchEntryPoint?: string | null;
+}) {
   if (sources.length === 0) {
     return <p className="text-sm text-ink-muted">No sources were retrieved, so every figure here is an unsupported estimate.</p>;
   }
@@ -183,11 +220,25 @@ export function SourcesList({ sources, queries = [] }: { sources: Source[]; quer
               <span className="truncate">{s.title}</span>
               <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
             </a>
-            <span className="shrink-0 text-xs text-ink-faint">{s.kind === "maps" ? "Google Maps" : "Web"}</span>
+            {s.kind === "maps" ? (
+              <span translate="no" className="notranslate shrink-0 text-xs text-ink-faint">
+                Google Maps
+              </span>
+            ) : (
+              <span className="shrink-0 text-xs text-ink-faint">Web</span>
+            )}
           </li>
         ))}
       </ol>
-      {queries.length > 0 ? (
+      {searchEntryPoint ? (
+        <iframe
+          title="Google Search Suggestions"
+          srcDoc={searchEntryPoint}
+          sandbox="allow-popups allow-popups-to-escape-sandbox"
+          referrerPolicy="no-referrer"
+          className="mt-3 h-24 w-full border-0"
+        />
+      ) : queries.length > 0 ? (
         <p className="mt-3 text-xs text-ink-faint">
           Searched for:{" "}
           {queries.map((q, i) => (
@@ -206,7 +257,9 @@ export function SourcesList({ sources, queries = [] }: { sources: Source[]; quer
         </p>
       ) : null}
       <p className="mt-3 text-xs text-ink-faint">
-        Sources come from Google Search and Maps grounding. Links are provided by Google and may expire.
+        Sources come from Google Search and <span translate="no" className="notranslate">Google Maps</span> grounding.
+        A source is cited only where its content mentions the claim; that’s not a verification. Links are provided by
+        Google and may expire.
       </p>
     </div>
   );

@@ -1,7 +1,7 @@
 import "server-only";
 import { ApiError, FinishReason, GoogleGenAI, ThinkingLevel, type GenerateContentResponse } from "@google/genai";
 import type { AiConfig } from "./config";
-import { annotate, extractSources } from "./grounding";
+import { annotate, attachExcerpts, extractSources, searchEntryPointOf } from "./grounding";
 import { toProviderJsonSchema } from "./json-schema";
 import type { Usage } from "./pricing";
 import {
@@ -200,11 +200,13 @@ export class GeminiProvider implements AiProvider {
       });
     }
     const metadata = response.candidates?.[0]?.groundingMetadata;
-    const { sources, refByChunk } = extractSources(metadata?.groundingChunks);
+    const { sources: found, refByChunk } = extractSources(metadata?.groundingChunks);
+    const sources = attachExcerpts(found, metadata?.groundingSupports, refByChunk);
     return {
       text: annotate(text, metadata?.groundingSupports, refByChunk),
       sources,
       queries: (metadata?.webSearchQueries ?? []).filter((q) => typeof q === "string").slice(0, 10),
+      searchEntryPoint: searchEntryPointOf(metadata?.searchEntryPoint?.renderedContent),
       usage,
     };
   }

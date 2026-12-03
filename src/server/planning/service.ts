@@ -16,6 +16,13 @@ import { snapshotRevision } from "@/domain/planning/freshness";
 import { groupReadiness, partialPlanningNotice } from "@/domain/planning/readiness";
 import { createPlanLogger, type PlanLogger } from "./log";
 import { buildItineraryPayload, buildRecommendationPayload } from "./payload";
+import { SOFT_BUDGET_STRETCH } from "@/domain/planning/costs";
+import { privacyContext } from "@/domain/planning/privacy";
+import type { GroupConstraints, PlanningParticipant } from "@/domain/planning/constraints";
+
+/** Private budget figures that must never appear in stored, shared text. */
+const privacyOf = (participants: PlanningParticipant[], gc: GroupConstraints) =>
+  privacyContext(participants, gc.budget, SOFT_BUDGET_STRETCH);
 import { BeginRefused, StoreError, type FailCode, type PlanningStore } from "./store";
 
 /**
@@ -250,7 +257,7 @@ export async function generateRecommendations(
       signal,
     });
     logValidation(log, requestId, outcome);
-    const id = await deps.store.saveRecommendations(requestId, buildRecommendationPayload(outcome, constraints, readiness));
+    const id = await deps.store.saveRecommendations(requestId, buildRecommendationPayload(outcome, constraints, readiness, privacyOf(inputs.participants, constraints)));
     log.log("save", { outcome: "ok", requestId });
     return id;
   });
@@ -310,7 +317,7 @@ export async function generateItinerary(
       signal,
     });
     logItineraryValidation(log, requestId, outcome);
-    const id = await deps.store.saveItinerary(requestId, buildItineraryPayload(outcome));
+    const id = await deps.store.saveItinerary(requestId, buildItineraryPayload(outcome, privacyOf(inputs.participants, constraints)));
     log.log("save", { outcome: "ok", requestId });
     return id;
   });

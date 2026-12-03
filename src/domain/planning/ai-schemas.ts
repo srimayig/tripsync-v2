@@ -28,6 +28,17 @@ export const aiCostLine = z.object({
 });
 export type AiCostLine = z.infer<typeof aiCostLine>;
 
+/** How a plan handles each dietary/accessibility need: a plan, not a verification. */
+const needsAddressed = z
+  .array(
+    z.object({
+      need: z.enum([...ids(DIETARY), ...ids(ACCESSIBILITY)] as [string, ...string[]]),
+      how: shortText(200),
+      sourceRefs: refs,
+    }),
+  )
+  .max(12);
+
 export const aiOption = z.object({
   title: shortText(60),
   destination: shortText(80),
@@ -49,15 +60,7 @@ export const aiOption = z.object({
   nights: z.number().int().min(1).max(14),
   dates: z.object({ start: isoDateOrNull, end: isoDateOrNull, assumption: z.string().trim().max(200) }),
   costs: z.array(aiCostLine).min(1).max(16),
-  needsAddressed: z
-    .array(
-      z.object({
-        need: z.enum([...ids(DIETARY), ...ids(ACCESSIBILITY)] as [string, ...string[]]),
-        how: shortText(200),
-        sourceRefs: refs,
-      }),
-    )
-    .max(12),
+  needsAddressed: needsAddressed,
   tradeoffs: z.array(shortText(200)).max(4),
   unresolved: z.array(shortText(200)).max(5),
   notIdealIf: z.array(shortText(200)).min(1).max(3),
@@ -104,6 +107,7 @@ export const aiItinerary = z.object({
     .max(15),
   costs: z.array(aiCostLine).min(1).max(24),
   mealPlan: z.string().trim().max(400),
+  needsAddressed: needsAddressed,
   verificationNeeded: z.array(shortText(200)).max(8),
 });
 export type AiItinerary = z.infer<typeof aiItinerary>;

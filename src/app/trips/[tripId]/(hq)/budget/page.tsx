@@ -5,9 +5,19 @@ import { Suspense } from "react";
 import { BudgetFitPill, CostTable, PerPerson, StaleNotice, approx } from "@/components/planning/parts";
 import { EmptyState } from "@/components/trip-hq/empty-state";
 import { Eyebrow } from "@/components/ui/primitives";
-import { BUDGET_FIT_COPY, COST_CATEGORIES, COST_CATEGORY_LABEL, EVIDENCE_LABEL, summarizeCosts } from "@/domain/planning/costs";
+import {
+  BUDGET_FIT_COPY,
+  COST_CATEGORIES,
+  COST_CATEGORY_LABEL,
+  EVIDENCE_LEVELS,
+  compareCategories,
+  evidenceCount,
+  formatChange,
+  summarizeCosts,
+} from "@/domain/planning/costs";
+import { formatUsd } from "@/domain/money";
 import { requireUser } from "@/server/auth";
-import { getLatestItinerary } from "@/server/planning/queries";
+import { getLatestItinerary, getOptionCosts } from "@/server/planning/queries";
 import { getTripForMember } from "@/server/trips";
 
 export const metadata: Metadata = { title: "Budget" };
@@ -44,10 +54,13 @@ async function Budget({ params }: Pick<PageProps<"/trips/[tripId]/budget">, "par
   }
 
   const summary = summarizeCosts(itinerary.costs, itinerary.participantCount);
-  const evidenceCounts = itinerary.costs.reduce<Record<string, number>>((acc, l) => {
-    acc[l.evidence] = (acc[l.evidence] ?? 0) + 1;
-    return acc;
-  }, {});
+  const evidenceSummary = EVIDENCE_LEVELS.map((e) => [e, itinerary.costs.filter((l) => l.evidence === e).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([e, n]) => evidenceCount(e, n))
+    .join(", ");
+  const estimate = await getOptionCosts(itinerary.optionId);
+  const changes = estimate.length > 0 ? compareCategories(estimate, itinerary.costs, itinerary.participantCount) : [];
+  const changed = changes.filter((c) => c.change !== 0);
 
   return (
     <div className="flex flex-col gap-10">
@@ -69,9 +82,7 @@ async function Budget({ params }: Pick<PageProps<"/trips/[tripId]/budget">, "par
           </div>
           <p className="mt-4 text-xs text-ink-faint">
             Group total {approx(summary.groupTotalCents)} ·{" "}
-            {Object.entries(evidenceCounts)
-              .map(([e, n]) => `${n} ${EVIDENCE_LABEL[e as keyof typeof EVIDENCE_LABEL].toLowerCase()}`)
-              .join(", ")}
+            {evidenceSummary}
           </p>
         </div>
       </section>
@@ -92,6 +103,42 @@ async function Budget({ params }: Pick<PageProps<"/trips/[tripId]/budget">, "par
           );
         })}
       </section>
+
+      {changed.length > 0 ? (
+        <section>
+          <Eyebrow>Compared with the getaway estimate</Eyebrow>
+          <p className="mt-2 max-w-xl text-sm text-ink-muted">
+            The itinerary prices specific places, so it can differ from the first estimate. Per person, by category,
+            calculated by TripSync:
+          </p>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full max-w-xl text-left text-sm">
+              <caption className="sr-only">Cost changes by category since the getaway estimate</caption>
+              <thead className="text-xs tracking-wide text-ink-faint uppercase">
+                <tr>
+                  <th scope="col" className="py-2 pr-4 font-medium">Category</th>
+                  <th scope="col" className="py-2 pr-4 text-right font-medium">Getaway</th>
+                  <th scope="col" className="py-2 pr-4 text-right font-medium">Itinerary</th>
+                  <th scope="col" className="py-2 text-right font-medium">Change</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {changed.map((c) => (
+                  <tr key={c.category}>
+                    <td className="py-2 pr-4">{COST_CATEGORY_LABEL[c.category]}</td>
+                    <td className="py-2 pr-4 text-right tabular-nums">{c.before === null ? "Not priced" : formatUsd(c.before * 100)}</td>
+                    <td className="py-2 pr-4 text-right tabular-nums">{c.after === null ? "Not priced" : formatUsd(c.after * 100)}</td>
+                    <td className="py-2 text-right tabular-nums">
+                      {formatChange(c.change)}
+                      {c.uncertain ? <span className="block text-xs text-terracotta-ink">includes unknown costs</span> : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
 
       <section>
         <Eyebrow>Every line</Eyebrow>

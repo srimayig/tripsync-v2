@@ -3,6 +3,8 @@ import { aiItinerary, aiRecommendations } from "@/domain/planning/ai-schemas";
 import { toAiBrief, type GroupConstraints } from "@/domain/planning/constraints";
 import { nearDuplicateIndexes } from "@/domain/planning/distinct";
 import {
+  evidenceContext,
+  toCostLines,
   validateItinerary,
   validateOption,
   type Check,
@@ -72,6 +74,8 @@ export type RecommendationOutcome = {
   options: ValidatedOption[];
   sources: GroundedSource[];
   queries: string[];
+  /** Google Search Suggestions HTML, which must be displayed with grounded results. */
+  searchEntryPoint: string | null;
   assumptions: string[];
   /** Blockers the AI reported when it couldn't find feasible options. */
   aiBlockers: { title: string; detail: string; resolutions: string[] }[];
@@ -89,7 +93,7 @@ export async function runRecommendationPipeline(args: {
   const research = await tracked("recommendations.research", record, () =>
     provider.research({
       operation: "recommendations.research",
-      system: RESEARCH_SYSTEM,
+      system: RESEARCH_SYSTEM(today()),
       prompt: recommendationResearchPrompt(brief),
       tool: "search",
       maxOutputTokens: TOKEN_BOUNDS.research.maxOutputTokens,
@@ -110,7 +114,7 @@ export async function runRecommendationPipeline(args: {
 
   const duplicates = nearDuplicateIndexes(synthesis.data.options);
   const options = synthesis.data.options.map((option, i) => {
-    const validation = validateOption(option, constraints, research.sources.length);
+    const validation = validateOption(option, constraints, research.sources);
     const duplicate = duplicates.has(i);
     if (duplicate) {
       validation.verdict = "rejected";
@@ -121,13 +125,15 @@ export async function runRecommendationPipeline(args: {
         detail: "Too similar to another option, so it isn’t shown as a separate choice.",
       } satisfies Check);
     }
-    return { option, validation, duplicate };
+    // Store the option with citations reduced to sources that support them.
+    return { option: validation.cleaned, validation, duplicate };
   });
 
   return {
     options,
     sources: research.sources,
     queries: research.queries,
+    searchEntryPoint: research.searchEntryPoint,
     assumptions: synthesis.data.assumptions,
     aiBlockers: synthesis.data.blockers,
   };
@@ -166,7 +172,13 @@ export async function runItineraryPipeline(args: {
   );
 
   const prompt = itinerarySynthesisPrompt(brief, option, research);
-  const context = { nights: option.nights, start: option.dates.start, sourceCount: research.sources.length };
+  const context = {
+    nights: option.nights,
+    start: option.dates.start,
+    sources: research.sources,
+    place: [option.destination, option.region],
+    estimate: estimateLines(option),
+  };
 
   const first = await tracked("itinerary.synthesis", record, () =>
     provider.generateStructured({
@@ -199,5 +211,22 @@ export async function runItineraryPipeline(args: {
     repaired = true;
   }
 
-  return { itinerary, validation, sources: research.sources, repaired };
+  return { itinerary: validation.cleaned, validation, sources: research.sources, repaired };
+}
+
+/**
+ * The chosen option's cost lines, used to carry its allowances (contingency,
+ * fees) into the itinerary. Its citations refer to the earlier research, so
+ * they're dropped here.
+ */
+export function estimateLines(option: AiOption) {
+  return toCostLines(
+    option.costs.map((c) => ({ ...c, sourceRefs: [] })),
+    evidenceContext([]),
+  );
+}
+
+/** Today's date (UTC) for research prompts, so the model prefers current figures. */
+function today() {
+  return new Date().toISOString().slice(0, 10);
 }
