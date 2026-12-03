@@ -48,6 +48,8 @@ export type DestinationVote = {
   tally: Tally;
   /** The caller's own ballot: an option id, null for an abstention, undefined if not voted. */
   myVote: string | null | undefined;
+  /** The option the organizer developed after this vote, if any. */
+  developedOptionId: string | null;
 };
 
 /**
@@ -67,9 +69,10 @@ export const getDestinationVote = cache(async (tripId: string, latestSetId: stri
   if (missing(error)) return "unavailable";
   if (error) throw new Error(`Failed to load the vote: ${error.message}`);
   if (!d) return null;
-  const [{ data: t, error: te }, { data: mine }] = await Promise.all([
+  const [{ data: t, error: te }, { data: mine }, { data: sel }] = await Promise.all([
     supabase.rpc("destination_tally", { p_decision_id: d.id }),
     supabase.from("destination_votes").select("option_id").eq("decision_id", d.id).eq("user_id", userId).maybeSingle(),
+    supabase.from("trip_selections").select("option_id").eq("trip_id", tripId).eq("decision_id", d.id).maybeSingle(),
   ]);
   if (te) throw new Error(`Failed to load the tally: ${te.message}`);
   const outcome = outcomeSchema.safeParse(d.outcome);
@@ -83,6 +86,7 @@ export const getDestinationVote = cache(async (tripId: string, latestSetId: stri
     isCurrent: d.set_id === latestSetId,
     tally: tallySchema.parse(t),
     myVote: mine ? (mine.option_id as string | null) : undefined,
+    developedOptionId: (sel?.option_id as string | undefined) ?? null,
   };
 });
 

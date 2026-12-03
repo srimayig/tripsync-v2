@@ -182,13 +182,16 @@ export function VoteOnOption({
   }
   const leaders = current.outcome?.leaders ?? [];
   const leading = leaders.includes(optionId);
-  const canDevelop = isOrganizer && !selected && (leading || leaders.length === 0);
+  // Developed after this vote (an earlier, pre-vote choice doesn't count).
+  const developed = selected && current.developedOptionId === optionId;
+  const canDevelop = isOrganizer && !developed && current.developedOptionId === null && (leading || leaders.length === 0);
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm text-ink-muted">
         {votes} {votes === 1 ? "vote" : "votes"}
         {leading ? (leaders.length > 1 ? " · tied for most" : " · most votes") : ""}
       </p>
+      {developed ? <Pill tone="forest">Being developed · the group’s choice</Pill> : null}
       {canDevelop ? (
         <ActionButton action={developOptionAction.bind(null, tripId, optionId)} variant="primary" pending="Selecting…">
           {leaders.length > 1 ? "Break the tie: develop this" : "Develop this option"}

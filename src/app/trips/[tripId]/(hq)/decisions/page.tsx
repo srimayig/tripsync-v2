@@ -54,6 +54,8 @@ async function Decisions({ params }: Pick<PageProps<"/trips/[tripId]/decisions">
   const open = proposals.filter((p) => p.status === "open");
   const childrenOf = (id: string) => proposals.filter((p) => p.parentId === id && p.status === "suggested");
   const closed = proposals.filter((p) => !["open", "suggested"].includes(p.status) && p.origin === "member").slice(0, 10);
+  // The change that produced the current version, if any (its card is gone once applied).
+  const lastApplied = latest ? proposals.find((p) => p.status === "applied" && p.appliedItineraryId === latest.id) : undefined;
   const assessment = latest && group ? assessPlan({ plan: base!, status: latest.status, storedChecks: latest.checks, constraints: group.gc }) : null;
 
   if (!latest && proposals.length === 0 && history.length === 0) {
@@ -90,6 +92,12 @@ async function Decisions({ params }: Pick<PageProps<"/trips/[tripId]/decisions">
           </Link>
         ) : null}
       </section>
+
+      {lastApplied && latest ? (
+        <Alert tone="info">
+          Everyone approved “{lastApplied.title}”, so it’s now part of the plan (version {latest.version}).
+        </Alert>
+      ) : null}
 
       {latest && approvals ? (
         <PlanApprovalPanel

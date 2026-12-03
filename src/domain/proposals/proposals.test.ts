@@ -248,7 +248,8 @@ describe("inspiration links", () => {
   const parse = (s: string) => parseInspirationLink(s);
 
   it("accepts https links and labels the platform from the host", () => {
-    expect(parse("https://www.tiktok.com/@trip/video/123?is_from_webapp=1")).toMatchObject({ ok: true, link: { platform: "tiktok", urlKey: "tiktok.com/@trip/video/123" } });
+    expect(parse("https://www.tiktok.com/@trip/video/123?is_from_webapp=1&sender_device=pc")).toMatchObject({ ok: true, link: { platform: "tiktok", url: "https://www.tiktok.com/@trip/video/123", urlKey: "tiktok.com/@trip/video/123" } });
+    expect(parse("https://youtu.be/abc?si=x&t=42")).toMatchObject({ ok: true, link: { url: "https://youtu.be/abc?t=42" } });
     expect(parse("https://youtu.be/abc?si=xyz")).toMatchObject({ ok: true, link: { platform: "youtube", urlKey: "youtu.be/abc" } });
     expect(parse("https://instagram.com/reel/XY/")).toMatchObject({ ok: true, link: { platform: "instagram" } });
     expect(parse("https://notyoutube.com/watch")).toMatchObject({ ok: true, link: { platform: "web" } });

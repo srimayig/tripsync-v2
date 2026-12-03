@@ -28,7 +28,7 @@ export const LINK_ERROR_COPY: Record<LinkError, string> = {
   private_host: "That link points to a private or local address.",
 };
 
-/** Query parameters that only track sharing; dropped for de-duplication. */
+/** Query parameters that only track sharing; dropped from stored links and for de-duplication. */
 const TRACKING = /^(utm_[a-z]+|si|igsh|igshid|is_from_webapp|sender_device|feature|ref|fbclid|gclid|_r|_t)$/i;
 
 function platformOf(host: string): Platform {
@@ -64,6 +64,8 @@ export function parseInspirationLink(input: string): { ok: true; link: ParsedLin
   if (isPrivateHost(host)) return { ok: false, error: "private_host" };
 
   url.hash = "";
+  // Sharing trackers (device, session) aren't shown to the group.
+  for (const name of [...url.searchParams.keys()]) if (TRACKING.test(name)) url.searchParams.delete(name);
   const href = url.toString();
   if (href.length > 2048 || /\s/.test(href)) return { ok: false, error: "too_long" };
 
