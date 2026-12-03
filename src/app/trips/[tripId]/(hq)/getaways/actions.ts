@@ -63,7 +63,10 @@ export async function selectOptionAction(tripId: string, optionId: string): Prom
     // The database function checks the caller is this trip's organizer.
     await selectOption(optionId);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : error);
+    const message = error instanceof Error ? error.message : "";
+    if (message.includes("vote_open")) return { error: "Close the group vote before developing an option." };
+    if (message.includes("option_not_leading")) return { error: "Only an option with the most votes can be developed." };
+    console.error("select option failed");
     return { error: "Couldn’t select that option. Only the organizer can choose, and only a recommended option." };
   }
   refresh();

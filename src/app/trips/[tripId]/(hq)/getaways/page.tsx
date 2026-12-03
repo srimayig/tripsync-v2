@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AiSuggestionsNotice, BudgetFitPill, BlockersList, PerPerson, SourcesList, StaleNotice, WithheldNotice } from "@/components/planning/parts";
 import { ExploreButton, SelectOptionButton } from "@/components/planning/plan-actions";
+import { VoteOnOption, VotePanel } from "@/components/decisions/vote-panel";
+import { getDestinationVote, type DestinationVote } from "@/server/collaboration/queries";
 import { Alert } from "@/components/ui/form";
 import { Eyebrow, Pill } from "@/components/ui/primitives";
 import { STAY_TYPES, TRANSPORT_MODES, labelOf } from "@/domain/checkin/options";
@@ -43,7 +45,13 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
     getSelection(trip.id),
     getGenerationStatus(trip.id),
   ]);
-  const withheld = await getWithheldPlanning(trip.id);
+  const [withheld, voteState] = await Promise.all([
+    getWithheldPlanning(trip.id),
+    set ? getDestinationVote(trip.id, set.id, user.id) : Promise.resolve(null),
+  ]);
+  // Before the collaboration migration, the organizer chooses directly.
+  const legacy = voteState === "unavailable";
+  const vote = voteState === "unavailable" ? null : voteState;
   const readiness = groupReadiness({
     expected: trip.expectedGroupSize,
     joined: roster.length,
@@ -105,6 +113,17 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
             </p>
           ) : null}
 
+          {recommended.length > 0 && !legacy ? (
+            <VotePanel
+              tripId={trip.id}
+              setId={set.id}
+              vote={vote}
+              roster={roster}
+              isOrganizer={isOrganizer}
+              titles={Object.fromEntries(set.options.map((o) => [o.id, o.title]))}
+            />
+          ) : null}
+
           {recommended.length > 0 ? (
             <section aria-label="Recommended options" className="grid gap-6 lg:grid-cols-3">
               {recommended.map((o) => (
@@ -113,7 +132,9 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
                   tripId={trip.id}
                   option={o}
                   selected={selection?.optionId === o.id}
-                  canSelect={isOrganizer}
+                  canSelect={isOrganizer && legacy}
+                  vote={vote}
+                  isOrganizer={isOrganizer}
                 />
               ))}
             </section>
@@ -140,8 +161,8 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
 
           {selection ? (
             <p className="text-sm text-ink-muted">
-              The organizer chose <span className="font-medium text-ink">{selection.title}</span> to develop. This
-              isn’t a group decision yet.{" "}
+              Developing <span className="font-medium text-ink">{selection.title}</span>. Choosing a destination isn’t
+              final: the plan is approved only when every traveler approves it.{" "}
               <Link href={`/trips/${trip.id}/itinerary`} className="text-forest underline-offset-4 hover:underline">
                 See the itinerary
               </Link>
@@ -208,11 +229,15 @@ function OptionCard({
   option: o,
   selected,
   canSelect,
+  vote,
+  isOrganizer,
 }: {
   tripId: string;
   option: OptionView;
   selected: boolean;
   canSelect: boolean;
+  vote: DestinationVote | null;
+  isOrganizer: boolean;
 }) {
   const c = o.content;
   return (
@@ -268,6 +293,7 @@ function OptionCard({
           Full details <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
         {canSelect ? <SelectOptionButton tripId={tripId} optionId={o.id} selected={selected} /> : null}
+        <VoteOnOption tripId={tripId} optionId={o.id} vote={vote} isOrganizer={isOrganizer} selected={selected} />
       </div>
     </article>
   );

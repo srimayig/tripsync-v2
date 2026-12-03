@@ -1,12 +1,13 @@
 "use client";
 
-import { Compass, LayoutDashboard, ListTodo, Map, Receipt, Users, Vote, type LucideIcon } from "lucide-react";
+import { Compass, LayoutDashboard, Lightbulb, ListTodo, Map, Receipt, Users, Vote, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams, useSelectedLayoutSegment } from "next/navigation";
 import { cn } from "@/lib/cn";
 
 const TABS: { segment: string | null; label: string; icon: LucideIcon; href: string }[] = [
   { segment: null, label: "Overview", icon: LayoutDashboard, href: "" },
+  { segment: "inspiration", label: "Inspiration", icon: Lightbulb, href: "/inspiration" },
   { segment: "getaways", label: "Getaways", icon: Compass, href: "/getaways" },
   { segment: "itinerary", label: "Itinerary", icon: Map, href: "/itinerary" },
   { segment: "budget", label: "Budget", icon: Receipt, href: "/budget" },

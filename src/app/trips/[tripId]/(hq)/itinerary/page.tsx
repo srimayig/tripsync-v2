@@ -80,6 +80,7 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
     );
   }
 
+  const propose = `/trips/${trip.id}/decisions/new`;
   const canBuild = isOrganizer && availability.available && selection && !running;
 
   return (
@@ -96,7 +97,11 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
               <Link href={`/trips/${trip.id}/getaways/${selection.optionId}`} className="text-forest hover:underline">
                 {selection.title}
               </Link>
-              , chosen by the organizer. Not yet approved by the group.
+              . This is a draft until every traveler approves it in{" "}
+              <Link href={`/trips/${trip.id}/decisions`} className="text-forest hover:underline">
+                Decisions
+              </Link>
+              .
             </p>
           ) : null}
         </div>
@@ -166,10 +171,21 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
                                 About {i.durationMinutes >= 90 ? `${Math.round(i.durationMinutes / 30) / 2} hrs` : `${i.durationMinutes} min`}
                               </p>
                             ) : null}
+                            <p className="mt-1 flex gap-3 text-xs">
+                              <Link href={`${propose}?type=replace&day=${i.day}&position=${i.position}`} className="text-forest hover:underline">
+                                Propose a replacement<span className="sr-only"> for {i.title}</span>
+                              </Link>
+                              <Link href={`${propose}?type=remove&day=${i.day}&position=${i.position}`} className="text-ink-muted hover:underline">
+                                Propose removing<span className="sr-only"> {i.title}</span>
+                              </Link>
+                            </p>
                           </div>
                         </li>
                       ))}
                     </ol>
+                    <Link href={`${propose}?type=add&day=${d.day}`} className="mt-3 inline-block text-sm text-forest hover:underline">
+                      + Propose adding something to day {d.day}
+                    </Link>
                   </section>
                 );
               })}
@@ -190,6 +206,9 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
                   className="mt-4 inline-block text-sm text-forest hover:underline"
                 >
                   See the cost breakdown
+                </Link>
+                <Link href={`${propose}?type=cost`} className="mt-2 block text-sm text-forest hover:underline">
+                  Propose a different estimate
                 </Link>
               </div>
               {itinerary.verificationNeeded.length > 0 ? (
@@ -216,8 +235,9 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
               </section>
               <p className="text-xs text-ink-faint">
                 Version {itinerary.version}
-                {itinerary.repaired ? " · corrected once after TripSync’s checks" : ""}. AI-generated; nothing is
-                booked or reserved.
+                {itinerary.repaired ? " · corrected once after TripSync’s checks" : ""}.{" "}
+                {itinerary.version > 1 ? "AI-generated, with changes the group approved" : "AI-generated"}; nothing is booked
+                or reserved.
               </p>
             </aside>
           </div>
