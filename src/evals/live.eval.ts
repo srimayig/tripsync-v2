@@ -5,6 +5,7 @@ import { readAiConfig } from "@/ai/config";
 import { GeminiProvider } from "@/ai/gemini";
 import { SCENARIOS } from "./scenarios";
 import { runScenarios } from "./run";
+import { planningResearch } from "@/ai/research";
 import { summarizeByModel, type RunMetrics } from "./score";
 
 vi.mock("server-only", () => ({}));
@@ -35,7 +36,9 @@ it("compares models on synthetic scenarios", { timeout: 30 * 60_000 }, async () 
   const skipped: string[] = [];
   for (const model of models) {
     const provider = new GeminiProvider({ ...status.config, model });
-    const result = await runScenarios({ provider, prices: status.config.prices, scenarios, maxCalls: remaining });
+    // Same research configuration as production (grounding off unless enabled).
+    const research = planningResearch(provider, status.config).recommendations;
+    const result = await runScenarios({ provider, prices: status.config.prices, scenarios, maxCalls: remaining, research });
     remaining -= result.calls;
     runs.push(...result.runs);
     skipped.push(...result.skipped.map((s) => `${model}:${s}`));

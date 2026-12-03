@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, CircleDashed, CircleDot, CircleHelp, ExternalLink, FileSearch, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDashed, CircleDot, CircleHelp, ExternalLink, FileSearch, Lock, Sparkles, XCircle } from "lucide-react";
 import { Pill } from "@/components/ui/primitives";
 import type { Blocker } from "@/domain/planning/constraints";
 import {
@@ -180,7 +180,7 @@ export function CostTable({ lines, participants, sources }: { lines: CostLine[];
         </p>
       ) : null}
       <p className="mt-2 text-xs text-ink-faint">
-        Estimates from public information, in whole dollars (shares rounded up), so rows add up to the total. Not live
+        Indicative estimates, not quotes: in whole dollars (shares rounded up), so rows add up to the total. Not live
         prices or availability. Totals are calculated by TripSync, not the AI.
       </p>
     </div>
@@ -203,7 +203,12 @@ export function SourcesList({
   searchEntryPoint?: string | null;
 }) {
   if (sources.length === 0) {
-    return <p className="text-sm text-ink-muted">No sources were retrieved, so every figure here is an unsupported estimate.</p>;
+    return (
+      <p className="text-sm text-ink-muted">
+        None. Nothing in this plan was looked up: it’s AI-generated from the group’s check-ins, so places, travel times
+        and costs are indicative and need checking before booking.
+      </p>
+    );
   }
   return (
     <div>
@@ -302,6 +307,47 @@ export function StaleNotice({ reasons, what }: { reasons: string[]; what: string
             <li key={r}>{r}</li>
           ))}
         </ul>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Labels a plan made without external research: AI suggestions, as opposed
+ * to researched or verified information. TripSync's own checks and budget
+ * math are separate and deterministic.
+ */
+export function AiSuggestionsNotice({ what }: { what: string }) {
+  return (
+    <div role="note" className="flex gap-3 rounded-2xl border border-line bg-white/50 p-4 text-sm">
+      <Sparkles aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ocean" />
+      <div>
+        <p className="font-medium text-ink">AI-generated suggestions, not researched</p>
+        <p className="mt-1 text-ink-muted">
+          These {what} come from AI using the group’s check-ins. Nothing was looked up, so places, opening times,
+          travel times, prices and accessibility are unverified, and costs are indicative estimates. TripSync’s
+          constraint checks and budget math are calculated separately; confirm details before booking.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Shown when the latest plan was made with Google Search/Maps grounding,
+ * whose terms don't allow showing it to the whole group.
+ */
+export function WithheldNotice({ what, canRegenerate }: { what: string; canRegenerate: boolean }) {
+  return (
+    <div role="status" className="flex gap-3 rounded-2xl border border-line bg-sand/60 p-4 text-sm">
+      <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ink-muted" />
+      <div>
+        <p className="font-medium text-ink">Earlier {what} are no longer shown</p>
+        <p className="mt-1 text-ink-muted">
+          They were built from Google Search or Maps results, which can’t be shared across a group under Google’s terms.
+          The group’s check-ins and decisions are unaffected.
+          {canRegenerate ? " Generate them again to get a version the whole group can see." : " The organizer can generate a new version for the group."}
+        </p>
       </div>
     </div>
   );

@@ -52,6 +52,8 @@ export function buildRecommendationPayload(
   );
   return {
     summary: {
+      // Where outside facts came from; only "none" may be shown to the group.
+      researchMode: outcome.researchMode,
       assumptions: r(outcome.assumptions),
       aiBlockers: r(outcome.aiBlockers),
       searchEntryPoint: outcome.searchEntryPoint,
@@ -70,7 +72,7 @@ export function buildRecommendationPayload(
       title: r(option.title),
       destination: option.destination,
       region: option.region,
-      content: { ...r(option), duplicate },
+      content: { ...r(option), duplicate, researchMode: outcome.researchMode },
       validation: {
         checks: r(validation.checks),
         invalidSourceRefs: validation.integrity.invalidRefs,
@@ -91,6 +93,7 @@ export function buildItineraryPayload(outcome: ItineraryOutcome, privacy: Privac
   return {
     status: validation.valid ? "valid" : "needs_review",
     overview: r({
+      researchMode: outcome.researchMode,
       title: itinerary.title,
       overview: itinerary.overview,
       mealPlan: itinerary.mealPlan,

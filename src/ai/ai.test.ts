@@ -1,4 +1,5 @@
 import { ApiError, FinishReason } from "@google/genai";
+import { googleGrounding } from "@/ai/research";
 import { describe, expect, it, vi } from "vitest";
 import { aiItinerary, aiRecommendations } from "@/domain/planning/ai-schemas";
 import { buildGroupConstraints, toAiBrief } from "@/domain/planning/constraints";
@@ -106,13 +107,14 @@ describe("grounding", () => {
 });
 
 describe("pricing", () => {
-  const prices = { inputPerMTok: 1, outputPerMTok: 6, groundedRequest: 0.035 };
+  const prices = { inputPerMTok: 1, outputPerMTok: 6, groundedQuery: 0.035, reserveGroundedQueries: 1 };
   it("counts thinking, tool prompts and grounding", () => {
     expect(estimateMicros({ ...EMPTY_USAGE, inputTokens: 1_000, toolPromptTokens: 500, outputTokens: 100, thinkingTokens: 100, groundedRequests: 1 }, prices)).toBe(1_500 + 1_200 + 35_000);
   });
   it("reserves the worst case across planned calls and retries", () => {
-    const calls = plannedCalls("itinerary", 4_096);
+    const calls = plannedCalls("itinerary", 4_096, true);
     expect(calls).toHaveLength(3);
+    expect(plannedCalls("itinerary", 4_096, false)).toHaveLength(2);
     expect(worstCaseMicros(calls, 2, prices)).toBeGreaterThan(2 * estimateMicros({ ...EMPTY_USAGE, inputTokens: 16_000, outputTokens: 8_000 }, prices));
   });
 });
@@ -126,7 +128,8 @@ const CONFIG: AiConfig = {
   maxOutputTokens: 8_192,
   thinkingLevel: "LOW",
   limits: { userDailyGenerations: 1, tripDailyGenerations: 1, appDailyGenerations: 1, appDailyMicros: 1 },
-  prices: { inputPerMTok: 1, outputPerMTok: 6, groundedRequest: 0.035 },
+  prices: { inputPerMTok: 1, outputPerMTok: 6, groundedQuery: 0.035, reserveGroundedQueries: 1 },
+  grounding: { search: false, maps: false },
 };
 
 function fakeClient(impl: (req: unknown) => unknown) {
@@ -248,7 +251,7 @@ describe("provider error diagnostics", () => {
   it("tags the failing pipeline operation", async () => {
     const gc = buildGroupConstraints(OPEN_TRIP, [participant()]);
     const provider = new MockProvider().fail(new AiError("rejected", "x"));
-    const e = await runRecommendationPipeline({ provider, constraints: gc, record: async () => {} }).catch((x) => x);
+    const e = await runRecommendationPipeline({ provider, research: googleGrounding(provider, "search"), constraints: gc, record: async () => {} }).catch((x) => x);
     expect(e.operation).toBe("recommendations.synthesis");
   });
 });
@@ -263,7 +266,7 @@ describe("planning pipeline (mock provider)", () => {
       assumptions: ["Dates assumed from the group window"],
     });
     const record = vi.fn(async () => {});
-    const out = await runRecommendationPipeline({ provider, constraints: gc, record });
+    const out = await runRecommendationPipeline({ provider, research: googleGrounding(provider, "search"), constraints: gc, record });
     expect(provider.calls.map((c) => c.operation)).toEqual(["recommendations.research", "recommendations.synthesis"]);
     expect(provider.calls[1].prompt).toContain("<research_notes>");
     expect(provider.calls[1].prompt).not.toContain("https://example.com");
@@ -276,7 +279,7 @@ describe("planning pipeline (mock provider)", () => {
   it("records usage of a failed call and propagates the error", async () => {
     const provider = new MockProvider().respond({ options: "garbage" });
     const record = vi.fn(async () => {});
-    await expect(runRecommendationPipeline({ provider, constraints: gc, record })).rejects.toMatchObject({ code: "malformed" });
+    await expect(runRecommendationPipeline({ provider, research: googleGrounding(provider, "search"), constraints: gc, record })).rejects.toMatchObject({ code: "malformed" });
     expect(record).toHaveBeenLastCalledWith("recommendations.synthesis", expect.any(Object), false);
   });
 
@@ -284,7 +287,7 @@ describe("planning pipeline (mock provider)", () => {
     const base = itinerary();
     const broken = { ...base, days: base.days.slice(0, 2) };
     const provider = new MockProvider().respond(broken, broken);
-    const out = await runItineraryPipeline({ provider, constraints: gc, option: option(), record: async () => {} });
+    const out = await runItineraryPipeline({ provider, research: googleGrounding(provider, "maps"), constraints: gc, option: option(), record: async () => {} });
     expect(provider.calls.filter((c) => c.kind === "structured")).toHaveLength(2);
     expect(provider.calls[2].prompt).toMatch(/failed these checks[\s\S]*exactly 3 days/);
     expect(out).toMatchObject({ repaired: true });
@@ -293,7 +296,7 @@ describe("planning pipeline (mock provider)", () => {
 
   it("doesn't repair a valid itinerary", async () => {
     const provider = new MockProvider().respond(itinerary());
-    const out = await runItineraryPipeline({ provider, constraints: gc, option: option(), record: async () => {} });
+    const out = await runItineraryPipeline({ provider, research: googleGrounding(provider, "maps"), constraints: gc, option: option(), record: async () => {} });
     expect(out).toMatchObject({ repaired: false });
     expect(out.validation.valid).toBe(true);
   });

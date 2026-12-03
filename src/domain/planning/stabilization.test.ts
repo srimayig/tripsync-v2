@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { googleGrounding } from "@/ai/research";
 import { RESEARCH_SYSTEM, itinerarySynthesisPrompt, recommendationSynthesisPrompt } from "@/ai/prompts";
 import { extractSources, normalizeSourceUrl, sourceList } from "@/ai/grounding";
 import { estimateLines, runItineraryPipeline, runRecommendationPipeline } from "@/ai/pipeline";
@@ -77,6 +78,7 @@ describe("budget privacy", () => {
 
   it("never stores a private budget in shared recommendation output", () => {
     const outcome = {
+      researchMode: "none" as const,
       options: [
         {
           option: option({ tradeoffs: ["Omitted the kayak tour to keep total spend well below $400/person"] }),
@@ -99,6 +101,7 @@ describe("budget privacy", () => {
   it("never stores a private budget in a shared itinerary", () => {
     const it = itinerary({ overview: "Keeps everyone under their $400 cap. Easy hikes." });
     const outcome = {
+      researchMode: "none" as const,
       itinerary: it,
       validation: validateItinerary(it, hardGc, { nights: 2, start: "2027-03-06", sources: SOURCES }),
       sources: SOURCES,
@@ -170,7 +173,7 @@ describe("contingency and allowances", () => {
 
   it("carries the contingency through the itinerary pipeline", async () => {
     const provider = new MockProvider().respond(itinerary());
-    const out = await runItineraryPipeline({ provider, constraints: gc, option: estimate, record: async () => {} });
+    const out = await runItineraryPipeline({ provider, research: googleGrounding(provider, "maps"), constraints: gc, option: estimate, record: async () => {} });
     expect(out.validation.costLines.some((l) => l.category === "contingency")).toBe(true);
     expect(provider.calls[1].prompt).toMatch(/Keep its contingency and fee lines/);
   });
@@ -293,7 +296,7 @@ describe("evidence", () => {
       blockers: [],
       assumptions: [],
     });
-    const out = await runRecommendationPipeline({ provider, constraints: gc, record: async () => {} });
+    const out = await runRecommendationPipeline({ provider, research: googleGrounding(provider, "search"), constraints: gc, record: async () => {} });
     expect(out.options[0].option.experiences[0].sourceRefs).toEqual([1]);
   });
 });

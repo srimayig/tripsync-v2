@@ -69,15 +69,15 @@ const costs = [
 ];
 const sources = [{ ref: 1, kind: "web", title: "Guide", url: "https://example.com/guide" }];
 
-const recPayload = (verdicts: string[] = ["recommended", "rejected"]) => ({
-  summary: { assumptions: [] },
+const recPayload = (verdicts: string[] = ["recommended", "rejected"], researchMode: string | null = "none") => ({
+  summary: { assumptions: [], ...(researchMode ? { researchMode } : {}) },
   sources,
   options: verdicts.map((verdict, i) => ({
     verdict,
     title: `Option ${i + 1}`,
     destination: "Lake Tahoe",
     region: "California",
-    content: { title: `Option ${i + 1}` },
+    content: { title: `Option ${i + 1}`, ...(researchMode ? { researchMode } : {}) },
     validation: { checks: [] },
     per_person_cents: 30_000,
     cost_completeness: "partial",
@@ -95,7 +95,7 @@ async function saveRecs(requestId: string, payload: object = recPayload()) {
 
 const itineraryPayload = {
   status: "valid",
-  overview: { title: "Plan" },
+  overview: { title: "Plan", researchMode: "none" },
   validation: { checks: [] },
   per_person_cents: 30_000,
   cost_completeness: "partial",
@@ -297,5 +297,55 @@ describe("reading results, selection and itineraries", () => {
     noAmount.options[0].costs = [{ ...costs[0], amount_cents: null as never, evidence: "estimated" }];
     await expect(saveRecs(id2, noAmount)).rejects.toThrow(/check/);
     await asService(() => db.query("select public.ai_fail_generation($1, 'internal')", [id2]));
+  });
+});
+
+describe("grounded content (20261205000000_grounding_restrictions)", () => {
+  let trip: string;
+  let legacyOption: string;
+
+  // Earlier suites used up the default daily limits for this organizer.
+  const roomy = { ...LIMITS, user_daily_generations: 100, trip_daily_generations: 100 };
+
+  beforeAll(async () => {
+    trip = await createTrip(ORGANIZER);
+    await addMember(trip, FRIEND);
+    // Stored before research modes existed (legacy), and explicitly grounded.
+    const a = await begin(trip, { limits: roomy });
+    const legacySet = await saveRecs(a, recPayload(["recommended"], null));
+    const r = await asService(() => db.query<{ id: string }>("select id from public.recommendation_options where set_id = $1", [legacySet]));
+    legacyOption = r.rows[0].id;
+    const b = await begin(trip, { limits: roomy });
+    await saveRecs(b, recPayload(["recommended"], "google_search"));
+    const c = await begin(trip, { kind: "itinerary", optionId: legacyOption, limits: roomy });
+    await asService(() =>
+      db.query("select public.save_itinerary($1, $2)", [c, JSON.stringify({ ...itineraryPayload, overview: { title: "Plan", researchMode: "google_maps" } })]),
+    );
+  });
+
+  it("is hidden from every member, including the organizer, at the database", async () => {
+    for (const table of ["recommendation_sets", "recommendation_options", "itineraries", "itinerary_items", "plan_cost_items", "plan_sources"]) {
+      for (const user of [ORGANIZER, FRIEND]) {
+        const rows = await as(db, user, () => db.query(`select * from public.${table} where trip_id = $1`, [trip]));
+        expect(rows.rows, `${table} as ${user}`).toEqual([]);
+      }
+      // Kept for an approved cleanup, not deleted.
+      const all = await asService(() => db.query(`select 1 from public.${table} where trip_id = $1`, [trip]));
+      expect(all.rows.length, table).toBeGreaterThan(0);
+    }
+  });
+
+  it("can't be selected to develop further", async () => {
+    await expect(as(db, ORGANIZER, () => db.query("select public.select_trip_option($1)", [legacyOption]))).rejects.toThrow(/option_not_shareable/);
+  });
+
+  it("marks children from the parent, which members can't override", async () => {
+    const flags = await asService(() =>
+      db.query<{ shareable: boolean }>("select distinct shareable from public.plan_cost_items where trip_id = $1", [trip]),
+    );
+    expect(flags.rows).toEqual([{ shareable: false }]);
+    await expect(
+      as(db, ORGANIZER, () => db.query("update public.plan_sources set shareable = true where trip_id = $1", [trip])),
+    ).rejects.toThrow(/permission denied/);
   });
 });

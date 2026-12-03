@@ -111,6 +111,15 @@ export function toCostLines(lines: AiCostLine[], ctx: EvidenceContext): CostLine
   });
 }
 
+/** A validated line's evidence, refs and amount, in the AI schema's terms. */
+function aiEvidence(line: CostLine): Pick<AiCostLine, "evidence" | "sourceRefs" | "amountUsd"> {
+  return {
+    evidence: line.evidence === "source_supported" || line.evidence === "estimated" ? line.evidence : "unknown",
+    sourceRefs: line.sourceRefs,
+    amountUsd: line.amountCents === null ? null : line.amountCents / 100,
+  };
+}
+
 const matches = (a: string, b: string) => {
   const x = a.toLowerCase().trim();
   const y = b.toLowerCase().trim();
@@ -274,7 +283,8 @@ export function validateOption(option: AiOption, gc: GroupConstraints, sources: 
     experiences: option.experiences.map((e) => ({ ...e, sourceRefs: supportingRefs(e.sourceRefs, `${e.name} ${e.detail}`, ctx) })),
     transport: { ...option.transport, sourceRefs: transportRefs },
     stay: { ...option.stay, sourceRefs: stayRefs },
-    costs: option.costs.map((c, i) => ({ ...c, sourceRefs: costLines[i].sourceRefs })),
+    // Stored with the validated evidence, never the model's own claim.
+    costs: option.costs.map((c, i) => ({ ...c, ...aiEvidence(costLines[i]) })),
     needsAddressed: option.needsAddressed.map((n, i) => ({ ...n, sourceRefs: needs.cleaned[i].sourceRefs })),
     sourceRefs: supportingRefs(option.sourceRefs, `${option.summary} ${option.whyItFits.join(" ")}`, ctx),
   };
@@ -470,7 +480,7 @@ export function validateItinerary(
     cleaned: {
       ...itinerary,
       days,
-      costs: itinerary.costs.map((c, i) => ({ ...c, sourceRefs: own[i].sourceRefs })),
+      costs: itinerary.costs.map((c, i) => ({ ...c, ...aiEvidence(own[i]) })),
       needsAddressed: itinerary.needsAddressed.map((n, i) => ({ ...n, sourceRefs: needs.cleaned[i].sourceRefs })),
     },
   };

@@ -9,6 +9,16 @@ import { z } from "zod";
  * Spending defaults are deliberately conservative for a small prototype.
  * Prices are ASSUMPTIONS used to estimate spend and size reservations; set
  * them from Google's current pricing page. They are not a billing guarantee.
+ * Defaults (reviewed 2026-12-03, aistudio.google.com/docs/pricing, Gemini
+ * 3.8 Flash, paid Standard tier): $0.75 in / $3.75 out per 1M tokens until
+ * 2026-12-31, then $1.50 / $7.50; the higher 2027 prices are the defaults so
+ * estimates never understate. Output includes thinking tokens. Search and
+ * Maps grounding are billed per search query executed: $14 per 1,000 after
+ * 5,000 free per month (the free allowance is ignored here).
+ *
+ * Grounding (Google Search / Google Maps) is OFF unless explicitly enabled:
+ * its terms don't permit the shared, persistent display TripSync's group
+ * plans need. See src/ai/research.ts.
  */
 
 const bool = (fallback: boolean) =>
@@ -36,9 +46,16 @@ const schema = z.object({
   AI_LIMIT_TRIP_DAILY: int(6, 0, 100),
   AI_LIMIT_APP_DAILY: int(25, 0, 1_000),
   AI_LIMIT_APP_DAILY_USD: usd(2, 100),
-  AI_PRICE_INPUT_PER_MTOK_USD: usd(1, 100),
-  AI_PRICE_OUTPUT_PER_MTOK_USD: usd(6, 200),
-  AI_PRICE_GROUNDED_REQUEST_USD: usd(0.035, 1),
+  AI_PRICE_INPUT_PER_MTOK_USD: usd(1.5, 100),
+  AI_PRICE_OUTPUT_PER_MTOK_USD: usd(7.5, 200),
+  /** Per grounded search query (Search and Maps are both billed per query). */
+  AI_PRICE_GROUNDED_QUERY_USD: usd(0.014, 1),
+  /** Queries assumed per grounded call when reserving spend (one call can run several). */
+  AI_RESERVE_GROUNDED_QUERIES: int(10, 1, 50),
+  /** Google Search grounding for getaway research. Off by default (see research.ts). */
+  AI_GROUNDING_SEARCH: bool(false),
+  /** Google Maps grounding for itinerary research. Off by default (see research.ts). */
+  AI_GROUNDING_MAPS: bool(false),
 });
 
 export type AiConfig = {
@@ -55,7 +72,9 @@ export type AiConfig = {
     appDailyGenerations: number;
     appDailyMicros: number;
   };
-  prices: { inputPerMTok: number; outputPerMTok: number; groundedRequest: number };
+  prices: { inputPerMTok: number; outputPerMTok: number; groundedQuery: number; reserveGroundedQueries: number };
+  /** External research via Gemini grounding. Both off by default. */
+  grounding: { search: boolean; maps: boolean };
 };
 
 export type AiStatus =
@@ -93,8 +112,10 @@ export function readAiConfig(env: Record<string, string | undefined> = process.e
       prices: {
         inputPerMTok: e.AI_PRICE_INPUT_PER_MTOK_USD,
         outputPerMTok: e.AI_PRICE_OUTPUT_PER_MTOK_USD,
-        groundedRequest: e.AI_PRICE_GROUNDED_REQUEST_USD,
+        groundedQuery: e.AI_PRICE_GROUNDED_QUERY_USD,
+        reserveGroundedQueries: e.AI_RESERVE_GROUNDED_QUERIES,
       },
+      grounding: { search: e.AI_GROUNDING_SEARCH, maps: e.AI_GROUNDING_MAPS },
     },
   };
 }

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BudgetFitPill, ChecksList, PerPerson, Refs, SourcesList, StaleNotice } from "@/components/planning/parts";
+import { AiSuggestionsNotice, BudgetFitPill, ChecksList, PerPerson, Refs, SourcesList, StaleNotice, WithheldNotice } from "@/components/planning/parts";
 import { BuildItineraryButton } from "@/components/planning/plan-actions";
 import { EmptyState } from "@/components/trip-hq/empty-state";
 import { Alert } from "@/components/ui/form";
@@ -11,7 +11,13 @@ import { Eyebrow, Pill } from "@/components/ui/primitives";
 import { formatCalendarDate } from "@/domain/calendar";
 import { requireUser } from "@/server/auth";
 import { failureMessage, planningAvailability } from "@/server/planning";
-import { getGenerationStatus, getLatestItinerary, getSelection, type ItineraryItemView } from "@/server/planning/queries";
+import {
+  getGenerationStatus,
+  getLatestItinerary,
+  getSelection,
+  getWithheldPlanning,
+  type ItineraryItemView,
+} from "@/server/planning/queries";
 import { getTripForMember } from "@/server/trips";
 
 export const metadata: Metadata = { title: "Itinerary" };
@@ -39,10 +45,11 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
   const user = await requireUser(`/trips/${tripId}/itinerary`);
   const trip = await getTripForMember(tripId, user.id);
   if (!trip) notFound();
-  const [selection, itinerary, generation] = await Promise.all([
+  const [selection, itinerary, generation, withheld] = await Promise.all([
     getSelection(trip.id),
     getLatestItinerary(trip.id),
     getGenerationStatus(trip.id),
+    getWithheldPlanning(trip.id),
   ]);
   const isOrganizer = trip.role === "organizer";
   const availability = planningAvailability();
@@ -54,6 +61,10 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
 
   if (!selection && !itinerary) {
     return (
+      <div className="flex flex-col gap-6">
+      {withheld.itinerary || withheld.recommendations ? (
+        <WithheldNotice what={withheld.itinerary ? "itinerary details" : "getaway options"} canRegenerate={isOrganizer} />
+      ) : null}
       <EmptyState
         icon={Map}
         title="Your itinerary starts from a getaway option"
@@ -65,6 +76,7 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
         ]}
         action={{ href: `/trips/${trip.id}/getaways`, label: "See getaway options" }}
       />
+      </div>
     );
   }
 
@@ -103,8 +115,11 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
         </Alert>
       ) : null}
 
+      {withheld.itinerary && !itinerary ? <WithheldNotice what="itinerary details" canRegenerate={isOrganizer} /> : null}
+
       {itinerary ? (
         <>
+          {itinerary.researchMode === "none" ? <AiSuggestionsNotice what="plans" /> : null}
           <StaleNotice reasons={itinerary.staleReasons} what="plans" />
           {itinerary.status === "needs_review" ? (
             <Alert>
@@ -201,8 +216,8 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
               </section>
               <p className="text-xs text-ink-faint">
                 Version {itinerary.version}
-                {itinerary.repaired ? " · corrected once after TripSync’s checks" : ""}. AI-generated from public
-                information; nothing is booked or reserved.
+                {itinerary.repaired ? " · corrected once after TripSync’s checks" : ""}. AI-generated; nothing is
+                booked or reserved.
               </p>
             </aside>
           </div>

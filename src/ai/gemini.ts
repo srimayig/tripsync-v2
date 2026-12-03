@@ -52,13 +52,15 @@ const BLOCKED: string[] = [
 function usageOf(response: GenerateContentResponse | undefined, startedAt: number, grounded: boolean): Usage {
   const u = response?.usageMetadata;
   const g = response?.candidates?.[0]?.groundingMetadata;
-  const usedGrounding = grounded && ((g?.webSearchQueries?.length ?? 0) > 0 || (g?.groundingChunks?.length ?? 0) > 0);
+  const queries = g?.webSearchQueries?.length ?? 0;
+  const usedGrounding = grounded && (queries > 0 || (g?.groundingChunks?.length ?? 0) > 0);
   return {
     inputTokens: u?.promptTokenCount ?? 0,
     outputTokens: u?.candidatesTokenCount ?? 0,
     thinkingTokens: u?.thoughtsTokenCount ?? 0,
     toolPromptTokens: u?.toolUsePromptTokenCount ?? 0,
-    groundedRequests: usedGrounding ? 1 : 0,
+    // Billed per search query executed; at least one when grounding was used.
+    groundedRequests: usedGrounding ? Math.max(1, queries) : 0,
     latencyMs: Date.now() - startedAt,
   };
 }

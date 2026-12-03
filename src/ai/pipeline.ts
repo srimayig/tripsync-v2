@@ -22,10 +22,16 @@ import {
   recommendationSynthesisPrompt,
 } from "./prompts";
 import { AiError, type AiProvider, type GroundedSource } from "./provider";
+import type { ResearchSource } from "./research";
+import type { ResearchMode } from "@/domain/planning/research-mode";
 
 /**
  * The planning pipeline, independent of any provider or database:
- *   research (grounded) → structured synthesis → deterministic validation.
+ *   [research, if a research source is configured] → structured synthesis
+ *   → deterministic validation.
+ * Without a research source the run is explicitly ungrounded (see
+ * research.ts): no research call, no sources, every cost an indicative
+ * estimate. A configured research source that fails fails the run.
  * Grounded search and structured output run as separate calls because the
  * configured model doesn't search when both are requested together.
  * Every call's usage is reported to `record`, including failed calls.
@@ -39,12 +45,16 @@ export const TOKEN_BOUNDS = {
 } as const;
 
 /** Planned calls, for reserving worst-case spend before starting. */
-export function plannedCalls(kind: "recommendations" | "itinerary", maxThinkingTokens: number): CallBound[] {
+export function plannedCalls(kind: "recommendations" | "itinerary", maxThinkingTokens: number, researched: boolean): CallBound[] {
   const research = { ...TOKEN_BOUNDS.research, maxThinkingTokens, grounded: true };
   const synthesis = { ...TOKEN_BOUNDS.synthesis, maxThinkingTokens, grounded: false };
   // Itineraries may make one repair attempt.
-  return kind === "recommendations" ? [research, synthesis] : [research, synthesis, synthesis];
+  const generation = kind === "recommendations" ? [synthesis] : [synthesis, synthesis];
+  return researched ? [research, ...generation] : generation;
 }
+
+type Research = { text: string; sources: GroundedSource[]; queries: string[]; searchEntryPoint: string | null };
+const NONE: Research = { text: "", sources: [], queries: [], searchEntryPoint: null };
 
 async function tracked<T extends { usage: Usage }>(
   operation: string,
@@ -71,6 +81,7 @@ async function tracked<T extends { usage: Usage }>(
 export type ValidatedOption = { option: AiOption; validation: OptionValidation; duplicate: boolean };
 
 export type RecommendationOutcome = {
+  researchMode: ResearchMode;
   options: ValidatedOption[];
   sources: GroundedSource[];
   queries: string[];
@@ -83,29 +94,33 @@ export type RecommendationOutcome = {
 
 export async function runRecommendationPipeline(args: {
   provider: AiProvider;
+  /** External research, or null for an explicitly ungrounded run. */
+  research: ResearchSource | null;
   constraints: GroupConstraints;
   record: RecordCall;
   signal?: AbortSignal;
 }): Promise<RecommendationOutcome> {
   const { provider, constraints, record, signal } = args;
   const brief = toAiBrief(constraints);
+  const source = args.research;
 
-  const research = await tracked("recommendations.research", record, () =>
-    provider.research({
-      operation: "recommendations.research",
-      system: RESEARCH_SYSTEM(today()),
-      prompt: recommendationResearchPrompt(brief),
-      tool: "search",
-      maxOutputTokens: TOKEN_BOUNDS.research.maxOutputTokens,
-      signal,
-    }),
-  );
+  const research: Research = source
+    ? await tracked("recommendations.research", record, () =>
+        source.research({
+          operation: "recommendations.research",
+          system: RESEARCH_SYSTEM(today()),
+          prompt: recommendationResearchPrompt(brief),
+          maxOutputTokens: TOKEN_BOUNDS.research.maxOutputTokens,
+          signal,
+        }),
+      )
+    : NONE;
 
   const synthesis = await tracked("recommendations.synthesis", record, () =>
     provider.generateStructured({
       operation: "recommendations.synthesis",
       system: "You produce structured, honest travel plans that follow every rule given.",
-      prompt: recommendationSynthesisPrompt(brief, research),
+      prompt: recommendationSynthesisPrompt(brief, source ? research : null),
       schema: aiRecommendations,
       maxOutputTokens: TOKEN_BOUNDS.synthesis.maxOutputTokens,
       signal,
@@ -130,6 +145,7 @@ export async function runRecommendationPipeline(args: {
   });
 
   return {
+    researchMode: source?.mode ?? "none",
     options,
     sources: research.sources,
     queries: research.queries,
@@ -144,6 +160,7 @@ export async function runRecommendationPipeline(args: {
 // ---------------------------------------------------------------------------
 
 export type ItineraryOutcome = {
+  researchMode: ResearchMode;
   itinerary: AiItinerary;
   validation: ItineraryValidation;
   sources: GroundedSource[];
@@ -152,6 +169,8 @@ export type ItineraryOutcome = {
 
 export async function runItineraryPipeline(args: {
   provider: AiProvider;
+  /** External research, or null for an explicitly ungrounded run. */
+  research: ResearchSource | null;
   constraints: GroupConstraints;
   option: AiOption;
   record: RecordCall;
@@ -160,18 +179,20 @@ export async function runItineraryPipeline(args: {
   const { provider, constraints, option, record, signal } = args;
   const brief = toAiBrief(constraints);
 
-  const research = await tracked("itinerary.research", record, () =>
-    provider.research({
-      operation: "itinerary.research",
-      system: ITINERARY_RESEARCH_SYSTEM,
-      prompt: itineraryResearchPrompt(brief, option),
-      tool: "maps",
-      maxOutputTokens: TOKEN_BOUNDS.research.maxOutputTokens,
-      signal,
-    }),
-  );
+  const source = args.research;
+  const research: Research = source
+    ? await tracked("itinerary.research", record, () =>
+        source.research({
+          operation: "itinerary.research",
+          system: ITINERARY_RESEARCH_SYSTEM,
+          prompt: itineraryResearchPrompt(brief, option),
+          maxOutputTokens: TOKEN_BOUNDS.research.maxOutputTokens,
+          signal,
+        }),
+      )
+    : NONE;
 
-  const prompt = itinerarySynthesisPrompt(brief, option, research);
+  const prompt = itinerarySynthesisPrompt(brief, option, source ? research : null);
   const context = {
     nights: option.nights,
     start: option.dates.start,
@@ -211,7 +232,7 @@ export async function runItineraryPipeline(args: {
     repaired = true;
   }
 
-  return { itinerary: validation.cleaned, validation, sources: research.sources, repaired };
+  return { researchMode: source?.mode ?? "none", itinerary: validation.cleaned, validation, sources: research.sources, repaired };
 }
 
 /**

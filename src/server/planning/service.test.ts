@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiConfig } from "@/ai/config";
 import { AiError } from "@/ai/provider";
-import { MockProvider } from "@/test/mock-provider";
+import { MockProvider, USAGE } from "@/test/mock-provider";
 import { OPEN_TRIP, itinerary, option, participant } from "@/test/planning-fixtures";
 import { generateItinerary, generateRecommendations, type PlanningDeps } from "./service";
 import type { PlanLogger } from "./log";
@@ -19,7 +19,9 @@ const CONFIG: AiConfig = {
   maxOutputTokens: 8_192,
   thinkingLevel: "LOW",
   limits: { userDailyGenerations: 4, tripDailyGenerations: 6, appDailyGenerations: 25, appDailyMicros: 2_000_000 },
-  prices: { inputPerMTok: 1, outputPerMTok: 6, groundedRequest: 0.035 },
+  prices: { inputPerMTok: 1, outputPerMTok: 6, groundedQuery: 0.035, reserveGroundedQueries: 1 },
+  // Grounded runs are exercised here; ungrounded runs have their own tests.
+  grounding: { search: true, maps: true },
 };
 
 const TRIP = "11111111-1111-4111-8111-111111111111";
@@ -273,5 +275,43 @@ describe("regression: synthesis rejected by the provider after grounded research
     const store = fakeStore();
     store.begin.mockRejectedValueOnce(new BeginRefused("limit_trip"));
     expect(await generateRecommendations(deps(store, new MockProvider()), input)).toMatchObject({ status: "error", recorded: false });
+  });
+});
+
+describe("research mode (grounding off by default)", () => {
+  const UNGROUNDED: AiConfig = { ...CONFIG, grounding: { search: false, maps: false } };
+  const ungrounded = (store: PlanningStore, provider: MockProvider): PlanningDeps => ({
+    ...deps(store, provider),
+    getProvider: vi.fn(() => ({ provider, config: UNGROUNDED })),
+  });
+
+  it("plans getaways without any research call and records the mode", async () => {
+    const store = fakeStore();
+    const provider = new MockProvider().respond(recs());
+    expect(await generateRecommendations(ungrounded(store, provider), input)).toEqual({ status: "ok", id: "set-id" });
+    expect(provider.calls.map((c) => c.kind)).toEqual(["structured"]);
+    expect(store.recordCall).toHaveBeenCalledTimes(1);
+    const [, payload] = store.saveRecommendations.mock.calls[0];
+    expect(payload).toMatchObject({ summary: { researchMode: "none" }, sources: [] });
+    expect(JSON.stringify(payload)).not.toContain("source_supported");
+  });
+
+  it("reserves less when no research call is planned", async () => {
+    const a = fakeStore();
+    const b = fakeStore();
+    await generateRecommendations(ungrounded(a, new MockProvider().respond(recs())), input);
+    await generateRecommendations(deps(b, new MockProvider().respond(recs())), input);
+    expect(a.begin.mock.calls[0][0].reserveMicros).toBeLessThan(b.begin.mock.calls[0][0].reserveMicros);
+  });
+
+  it("never falls back to ungrounded generation when configured research fails", async () => {
+    const store = fakeStore();
+    const provider = new MockProvider(new AiError("unavailable", "down", { ...USAGE }));
+    provider.respond(recs());
+    const result = await generateRecommendations(deps(store, provider), input);
+    expect(result).toMatchObject({ status: "error", recorded: true });
+    expect(provider.calls.map((c) => c.kind)).toEqual(["research"]);
+    expect(store.saveRecommendations).not.toHaveBeenCalled();
+    expect(store.fail).toHaveBeenCalledWith(REQUEST, "unavailable");
   });
 });

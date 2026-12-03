@@ -2,6 +2,7 @@ import type { AiProvider } from "@/ai/provider";
 import { runRecommendationPipeline } from "@/ai/pipeline";
 import { EMPTY_USAGE, type Prices, type Usage } from "@/ai/pricing";
 import { AiError } from "@/ai/provider";
+import type { ResearchSource } from "@/ai/research";
 import { buildGroupConstraints } from "@/domain/planning/constraints";
 import { SCENARIOS, scenarioParticipants, type Scenario } from "./scenarios";
 import { addUsage, scoreRun, type RunMetrics } from "./score";
@@ -16,6 +17,8 @@ export async function runScenarios(args: {
   prices: Prices;
   scenarios?: Scenario[];
   maxCalls: number;
+  /** External research to evaluate with; null (the default) evaluates ungrounded planning. */
+  research?: ResearchSource | null;
 }): Promise<{ runs: RunMetrics[]; calls: number; skipped: string[] }> {
   const runs: RunMetrics[] = [];
   const skipped: string[] = [];
@@ -27,8 +30,9 @@ export async function runScenarios(args: {
       runs.push(scoreRun({ scenario: s.id, model: args.provider.model, constraints, outcome: null, error: null, usage, prices: args.prices, expect: s.expect }));
       continue;
     }
-    // Each recommendation run makes 2 calls (research + synthesis).
-    if (calls + 2 > args.maxCalls) {
+    // Each recommendation run makes 1 call (synthesis), or 2 with research.
+    const perRun = args.research ? 2 : 1;
+    if (calls + perRun > args.maxCalls) {
       skipped.push(s.id);
       continue;
     }
@@ -37,6 +41,7 @@ export async function runScenarios(args: {
     try {
       outcome = await runRecommendationPipeline({
         provider: args.provider,
+        research: args.research ?? null,
         constraints,
         record: async (_op, u) => {
           calls += 1;

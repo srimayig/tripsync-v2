@@ -9,6 +9,7 @@ import {
   type RecordCall,
 } from "@/ai/pipeline";
 import { estimateMicros, worstCaseMicros } from "@/ai/pricing";
+import { planningResearch } from "@/ai/research";
 import { AI_ERROR_COPY, AiError, type AiErrorCode, type AiProvider } from "@/ai/provider";
 import type { AiOption } from "@/domain/planning/ai-schemas";
 import { buildGroupConstraints, type Blocker } from "@/domain/planning/constraints";
@@ -33,7 +34,7 @@ import { BeginRefused, StoreError, type FailCode, type PlanningStore } from "./s
  *   3. group readiness (and explicit confirmation to plan with a partial group)
  *   4. deterministic hard-constraint check (blockers stop here, no AI call)
  *   5. atomic reservation in the database (limits, duplicate/concurrent guard)
- *   6. research → synthesis → deterministic validation
+ *   6. [research, only if configured] → synthesis → deterministic validation
  *   7. atomic save, which refuses if the request is no longer current
  * Failures mark the request failed and release its reservation; calls that
  * were already made stay recorded. Every stage is logged (see log.ts).
@@ -231,6 +232,8 @@ export async function generateRecommendations(
   log.log("constraints", { outcome: "ok" });
 
   const { provider: p, config } = ai;
+  const research = planningResearch(p, config).recommendations;
+  log.log("research_mode", { mode: research?.mode ?? "none" });
   const started = await begin(deps, log, {
     tripId: input.tripId,
     userId: input.userId,
@@ -240,7 +243,7 @@ export async function generateRecommendations(
     optionId: null,
     model: config.model,
     reserveMicros: worstCaseMicros(
-      plannedCalls("recommendations", THINKING_ALLOWANCE[config.thinkingLevel]),
+      plannedCalls("recommendations", THINKING_ALLOWANCE[config.thinkingLevel], research !== null),
       config.maxAttempts,
       config.prices,
     ),
@@ -252,6 +255,7 @@ export async function generateRecommendations(
   return runGuarded(deps, log, requestId, async (signal) => {
     const outcome = await runRecommendationPipeline({
       provider: p,
+      research,
       constraints,
       record: recorder(deps, log, requestId, config),
       signal,
@@ -290,6 +294,8 @@ export async function generateItinerary(
   log.log("constraints", { outcome: "ok" });
 
   const { provider: p, config } = ai;
+  const research = planningResearch(p, config).itinerary;
+  log.log("research_mode", { mode: research?.mode ?? "none" });
   const started = await begin(deps, log, {
     tripId: input.tripId,
     userId: input.userId,
@@ -299,7 +305,7 @@ export async function generateItinerary(
     optionId: selection.optionId,
     model: config.model,
     reserveMicros: worstCaseMicros(
-      plannedCalls("itinerary", THINKING_ALLOWANCE[config.thinkingLevel]),
+      plannedCalls("itinerary", THINKING_ALLOWANCE[config.thinkingLevel], research !== null),
       config.maxAttempts,
       config.prices,
     ),
@@ -311,6 +317,7 @@ export async function generateItinerary(
   return runGuarded(deps, log, requestId, async (signal) => {
     const outcome = await runItineraryPipeline({
       provider: p,
+      research,
       constraints,
       option: selection.option,
       record: recorder(deps, log, requestId, config),

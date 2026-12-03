@@ -11,6 +11,7 @@ import {
   PerPerson,
   Refs,
   SourcesList,
+  AiSuggestionsNotice,
   StaleNotice,
 } from "@/components/planning/parts";
 import { SelectOptionButton } from "@/components/planning/plan-actions";
@@ -69,6 +70,11 @@ async function OptionDetail({ params }: Pick<PageProps<"/trips/[tripId]/getaways
           </p>
           <h2 className="mt-1 font-display text-4xl font-medium tracking-tight">{option.title}</h2>
           <p className="mt-4 max-w-2xl leading-relaxed text-ink-muted">{c.summary}</p>
+          {set.researchMode === "none" ? (
+            <div className="mt-6 max-w-2xl">
+              <AiSuggestionsNotice what="details" />
+            </div>
+          ) : null}
         </div>
         <div className="rounded-[1.5rem] border border-line bg-white/50 p-6">
           <PerPerson cents={option.perPersonCents} completeness={option.costCompleteness} />

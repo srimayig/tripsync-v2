@@ -57,6 +57,23 @@ const COST_RULES = `For costs, list each line once:
 - allocation "shared" when the amount is for the whole group (e.g. a rental house for all nights, a rental car), and give the group total.
 Always include lines for getting there (transport), lodging and food. Add activities and local transport when relevant. Add a "fees" line for taxes, cleaning or booking fees: estimate it only if the sources support it, otherwise amountUsd null with evidence "unknown". Include a modest "contingency" line as a buffer for surprises. amountUsd is whole US dollars.`;
 
+/**
+ * Rules for an explicitly ungrounded run: no external research, so nothing
+ * may be presented as looked up, current, available or verified.
+ */
+const UNGROUNDED_RULES = `NO EXTERNAL RESEARCH is available for this plan. Work only from the brief and your general knowledge:
+- Suggest well-known, long-established places and typical activities; say in "unresolved" (or "verificationNeeded") what must be checked, including that places exist and are open.
+- Every cost is an indicative estimate: evidence "estimated", or amountUsd null with evidence "unknown" when you can't estimate. Never use "source_supported". Every sourceRefs list must be empty.
+- Never state current or exact prices, availability, opening hours, schedules, timetables, ratings, or that anything is booked, confirmed or verified. Give ranges or typical figures and say they are typical.
+- For dietary and accessibility needs, say how the plan intends to handle them and that they must be confirmed; never claim a place is accessible or suitable.`;
+
+function evidenceBlock(research: { text: string; sources: GroundedSource[] } | null): string {
+  if (!research) return UNGROUNDED_RULES;
+  return `${fence("sources", sourceList(research.sources))}
+
+${fence("research_notes", research.text.slice(0, MAX_RESEARCH_CHARS))}`;
+}
+
 export const RESEARCH_SYSTEM = (today: string) => `You are a travel researcher gathering facts for a group trip planner. Today is ${today}.
 Use Google Search. Prefer current sources (from the last 12 months) and figures that apply to the trip's dates and season; note the year of any price you report, and say when only older figures exist. Report concrete facts: typical prices (with the price basis, e.g. per night for the whole place), travel times, distances, seasonal conditions, and options suitable for any listed dietary or accessibility needs.
 Say when information is uncertain or unavailable. Do not make recommendations; just report findings. Be concise: short bullet points grouped by place.
@@ -80,7 +97,8 @@ ${fence("brief", json(brief))}`;
 
 export function recommendationSynthesisPrompt(
   brief: AiBrief,
-  research: { text: string; sources: GroundedSource[] },
+  /** Grounded research, or null for an explicitly ungrounded run. */
+  research: { text: string; sources: GroundedSource[] } | null,
 ): string {
   const fixed = destinationOf(brief);
   return `${SHARED_RULES}
@@ -98,9 +116,7 @@ ${RECOMMENDATION_LIMITS}
 
 ${fence("brief", json(brief))}
 
-${fence("sources", sourceList(research.sources))}
-
-${fence("research_notes", research.text.slice(0, MAX_RESEARCH_CHARS))}`;
+${evidenceBlock(research)}`;
 }
 
 export const ITINERARY_RESEARCH_SYSTEM = `You are a local guide gathering specific places for a group trip itinerary.
@@ -120,7 +136,8 @@ ${fence("brief", json({ preferences: { activities: brief.preferences.activities,
 export function itinerarySynthesisPrompt(
   brief: AiBrief,
   option: AiOption,
-  research: { text: string; sources: GroundedSource[] },
+  /** Grounded research, or null for an explicitly ungrounded run. */
+  research: { text: string; sources: GroundedSource[] } | null,
 ): string {
   return `${SHARED_RULES}
 
@@ -153,9 +170,7 @@ ${fence("chosen_option", json({
 
 ${fence("brief", json(brief))}
 
-${fence("sources", sourceList(research.sources))}
-
-${fence("research_notes", research.text.slice(0, MAX_RESEARCH_CHARS))}`;
+${evidenceBlock(research)}`;
 }
 
 export function itineraryRepairPrompt(original: string, previous: unknown, problems: string[]): string {

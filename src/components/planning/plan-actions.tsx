@@ -71,7 +71,7 @@ export function ExploreButton({ tripId, label, variant = "primary" }: { tripId: 
           </Button>
         </div>
       )}
-      {pending ? <Working label="Researching and checking options. This usually takes about a minute." /> : null}
+      {pending ? <Working label="Suggesting and checking options. This usually takes under a minute." /> : null}
       {!pending ? <Outcome state={state} /> : null}
     </div>
   );

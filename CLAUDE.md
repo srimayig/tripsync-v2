@@ -40,7 +40,12 @@ Flagship: **Trip HQ** with continuous group constraint reconciliation.
     and re-validate every argument.
   - `src/lib/supabase` — DB/auth clients; `src/lib/env.ts` — validated env.
   - `src/ai` — provider seam (`provider.ts`), Gemini adapter, prompts, and the planning pipeline:
-    grounded research call (Search/Maps) → separate structured-output call → domain validation.
+    [research, only if configured] → structured-output call → domain validation. External research
+    is a separate seam (`research.ts`); Google Search/Maps grounding is OFF by default
+    (`AI_GROUNDING_SEARCH`/`AI_GROUNDING_MAPS`) because its terms limit display to the requester and
+    limit storage. Ungrounded runs are explicit and labeled; never fall back silently. Every stored
+    output records `researchMode`; only `none` may be shown to the group or built on
+    (`research-mode.ts`, `queries.ts`, RLS `shareable`). When grounding is used:
     (Verified: the configured model does not search when grounding and a response schema are
     combined in one request.) Sources come only from grounding metadata; the model cites them by
     number. The provider schema is shape-only (`src/ai/json-schema.ts`): array limits, numeric

@@ -2,7 +2,7 @@ import { Receipt } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BudgetFitPill, CostTable, PerPerson, StaleNotice, approx } from "@/components/planning/parts";
+import { BudgetFitPill, CostTable, PerPerson, StaleNotice, WithheldNotice, approx } from "@/components/planning/parts";
 import { EmptyState } from "@/components/trip-hq/empty-state";
 import { Eyebrow } from "@/components/ui/primitives";
 import {
@@ -17,7 +17,7 @@ import {
 } from "@/domain/planning/costs";
 import { formatUsd } from "@/domain/money";
 import { requireUser } from "@/server/auth";
-import { getLatestItinerary, getOptionCosts } from "@/server/planning/queries";
+import { getLatestItinerary, getOptionCosts, getWithheldPlanning } from "@/server/planning/queries";
 import { getTripForMember } from "@/server/trips";
 
 export const metadata: Metadata = { title: "Budget" };
@@ -35,14 +35,16 @@ async function Budget({ params }: Pick<PageProps<"/trips/[tripId]/budget">, "par
   const user = await requireUser(`/trips/${tripId}/budget`);
   const trip = await getTripForMember(tripId, user.id);
   if (!trip) notFound();
-  const itinerary = await getLatestItinerary(trip.id);
+  const [itinerary, withheld] = await Promise.all([getLatestItinerary(trip.id), getWithheldPlanning(trip.id)]);
 
   if (!itinerary) {
     return (
+      <div className="flex flex-col gap-6">
+      {withheld.itinerary ? <WithheldNotice what="itinerary costs" canRegenerate={trip.role === "organizer"} /> : null}
       <EmptyState
         icon={Receipt}
         title="No costs yet, and no guesses"
-        body="The budget fills in from the itinerary. Every line says how much it can be trusted: an estimate, an estimate backed by a source, or unknown. Totals are calculated by code, never by AI."
+        body="The budget fills in from the itinerary. Every line says how much it can be trusted: an indicative estimate, an estimate backed by a source, or unknown. Totals are calculated by code, never by AI."
         unlocks={[
           "All-in cost per person, broken down",
           "Shared costs split across the group",
@@ -50,6 +52,7 @@ async function Budget({ params }: Pick<PageProps<"/trips/[tripId]/budget">, "par
         ]}
         action={{ href: `/trips/${trip.id}/itinerary`, label: "Go to the itinerary" }}
       />
+      </div>
     );
   }
 

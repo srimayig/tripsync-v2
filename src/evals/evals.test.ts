@@ -10,7 +10,7 @@ vi.mock("server-only", () => ({}));
 
 /** Offline: exercises the harness and its scoring with a mock provider. No paid calls. */
 
-const PRICES = { inputPerMTok: 1, outputPerMTok: 6, groundedRequest: 0.035 };
+const PRICES = { inputPerMTok: 1, outputPerMTok: 6, groundedQuery: 0.035, reserveGroundedQueries: 1 };
 const byId = (id: string) => SCENARIOS.filter((s) => s.id === id);
 
 describe("evaluation harness (offline)", () => {
@@ -45,7 +45,7 @@ describe("evaluation harness (offline)", () => {
       assumptions: [],
     });
     const { runs, calls } = await runScenarios({ provider, prices: PRICES, scenarios: byId("transport-restrictions"), maxCalls: 10 });
-    expect(calls).toBe(2);
+    expect(calls).toBe(1); // ungrounded by default: synthesis only
     expect(runs[0]).toMatchObject({ schemaValid: true, hardViolations: 2, falseAffordability: 0, budgetInconsistencies: 0 });
     expect(runs[0].invalidSourceRefs).toBeGreaterThan(0);
     expect(runs[0].estimatedMicros).toBeGreaterThan(0);
@@ -59,8 +59,8 @@ describe("evaluation harness (offline)", () => {
 
   it("stops at the request budget", async () => {
     const provider = new MockProvider().respond({ options: [option()], blockers: [], assumptions: [] });
-    const { calls, skipped } = await runScenarios({ provider, prices: PRICES, scenarios: [...byId("flexible-dates"), ...byId("fixed-destination")], maxCalls: 3 });
-    expect(calls).toBe(2);
+    const { calls, skipped } = await runScenarios({ provider, prices: PRICES, scenarios: [...byId("flexible-dates"), ...byId("fixed-destination")], maxCalls: 1 });
+    expect(calls).toBe(1);
     expect(skipped).toEqual(["fixed-destination"]);
     expect(summarizeByModel([])).toEqual([]);
   });

@@ -16,6 +16,7 @@ export type PlanStage =
   | "load_inputs"
   | "readiness"
   | "constraints"
+  | "research_mode"
   | "reserve"
   | "call"
   | "pipeline"
@@ -46,6 +47,8 @@ export type LogFields = {
   groundedRequests?: number;
   estimatedMicros?: number;
   succeeded?: boolean;
+  /** Research used for this run: "none" (ungrounded) or a grounding source. */
+  mode?: "none" | "google_search" | "google_maps";
   detail?: AiErrorDetail;
 };
 

@@ -10,12 +10,23 @@ export type Usage = {
   outputTokens: number;
   thinkingTokens: number;
   toolPromptTokens: number;
-  /** Prompts that used grounding (search or maps), which are billed per request. */
+  /**
+   * Billed grounding units: the number of search queries a grounded call ran
+   * (at least 1 when grounding was used). Search and Maps grounding are
+   * billed per query.
+   */
   groundedRequests: number;
   latencyMs: number;
 };
 
-export type Prices = { inputPerMTok: number; outputPerMTok: number; groundedRequest: number };
+export type Prices = {
+  inputPerMTok: number;
+  outputPerMTok: number;
+  /** USD per grounded search query. */
+  groundedQuery: number;
+  /** Queries assumed per grounded call in worst-case reservations. */
+  reserveGroundedQueries: number;
+};
 
 export const EMPTY_USAGE: Usage = {
   inputTokens: 0,
@@ -30,7 +41,7 @@ export function estimateMicros(u: Usage, p: Prices): number {
   const micros =
     (u.inputTokens + u.toolPromptTokens) * p.inputPerMTok +
     (u.outputTokens + u.thinkingTokens) * p.outputPerMTok +
-    u.groundedRequests * p.groundedRequest * 1_000_000;
+    u.groundedRequests * p.groundedQuery * 1_000_000;
   return Math.ceil(micros);
 }
 
@@ -52,7 +63,7 @@ export function worstCaseMicros(calls: CallBound[], attempts: number, p: Prices)
             inputTokens: c.maxInputTokens,
             outputTokens: c.maxOutputTokens,
             thinkingTokens: c.maxThinkingTokens,
-            groundedRequests: c.grounded ? 1 : 0,
+            groundedRequests: c.grounded ? p.reserveGroundedQueries : 0,
           },
           p,
         ),

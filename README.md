@@ -75,10 +75,13 @@ to develop, then **Build the itinerary**. Nothing calls the AI on page load. Eac
 authorizes the organizer → checks readiness (explicit confirmation for a partial group) →
 detects hard-constraint conflicts deterministically (no AI call) → reserves worst-case
 estimated spend atomically in Postgres (per-user, per-trip, app-wide and daily-spend limits;
-one run per trip at a time) → grounded research (Google Search / Maps) → structured synthesis
-→ deterministic validation (budgets checked privately, costs computed in code) → atomic save.
+one run per trip at a time) → structured generation → deterministic validation (budgets
+checked privately, costs computed in code) → atomic save. External research (Google Search /
+Maps grounding) is off by default because its terms don't permit shared, persistent display;
+plans are labeled as AI-generated suggestions with indicative costs. Grounded or legacy
+content is withheld from the group (app and RLS). See `docs/research-provider-requirements.md`.
 
 Requires `AI_*` settings and `SUPABASE_SECRET_KEY` (see `.env.example`), plus the
-`20261204000000_planning` migration. `AI_ENABLED=false` is the kill switch. Spend figures are
+`20261204000000_planning` and `20261205000000_grounding_restrictions` migrations. `AI_ENABLED=false` is the kill switch. Spend figures are
 estimates from configured prices, not a billing cap; set a budget alert in Google Cloud too.
 Model comparisons: `docs/ai-eval-rubric.md`.

@@ -6,6 +6,7 @@ import type { GroupView } from "@/domain/planning/constraints";
 import { COST_CATEGORIES, EVIDENCE_LEVELS, type BudgetFit, type CostLine } from "@/domain/planning/costs";
 import { parseRevision, staleReasons, type InputSnapshot } from "@/domain/planning/freshness";
 import { RESOLUTION_KEYS, redactDeep } from "@/domain/planning/privacy";
+import { isShareable, researchModeOf, type ResearchMode } from "@/domain/planning/research-mode";
 import type { Check } from "@/domain/planning/validate";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -18,6 +19,12 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * was already redacted (with the private figures) before it was stored; this
  * pass (which can't see private figures) also protects output stored before
  * that, by removing amounts stated in budget terms.
+ *
+ * Content from Google Search / Maps grounding (including everything stored
+ * before the research mode was recorded) is never returned for display or
+ * reuse: its terms don't permit shared display. Those reads return null, as
+ * if nothing had been generated, and getWithheldPlanning says what was
+ * withheld so pages can explain it.
  */
 
 /** Read-time privacy pass over everything except sources (provider attribution). */
@@ -53,6 +60,8 @@ export type OptionView = {
 
 export type RecommendationSetView = {
   id: string;
+  /** Always "none" for content that's returned (grounded content is withheld). */
+  researchMode: ResearchMode;
   createdAt: string;
   model: string;
   participantCount: number;
@@ -168,6 +177,7 @@ export const getLatestRecommendations = cache(async (tripId: string): Promise<Re
   if (schemaMissing(error)) return null;
   if (error) throw new Error(`Failed to load recommendations: ${error.message}`);
   if (!set) return null;
+  if (!isShareable(researchModeOf((set.summary as { researchMode?: unknown } | null)?.researchMode))) return null;
 
   const [{ data: options }, { data: sources }, snapshot] = await Promise.all([
     supabase
@@ -188,9 +198,11 @@ export const getLatestRecommendations = cache(async (tripId: string): Promise<Re
     : { data: [] };
 
   const summary = (set.summary ?? {}) as Record<string, unknown>;
+  const researchMode = researchModeOf(summary.researchMode);
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
   return shared({
     id: set.id,
+    researchMode: researchMode as ResearchMode,
     createdAt: set.created_at,
     model: set.model,
     participantCount: set.participant_count,
@@ -243,8 +255,9 @@ export const getSelection = cache(async (tripId: string) => {
   const option = (Array.isArray(data.option) ? data.option[0] : data.option) as
     | { title: string; destination: string; content: unknown }
     | undefined;
-  const parsed = aiOption.safeParse(option?.content);
-  if (!option || !parsed.success) return null;
+  if (!option || !isShareable(researchModeOf((option.content as { researchMode?: unknown } | null)?.researchMode))) return null;
+  const parsed = aiOption.safeParse(option.content);
+  if (!parsed.success) return null;
   return shared({
     optionId: data.option_id as string,
     selectedAt: data.selected_at as string,
@@ -269,6 +282,8 @@ export type ItineraryItemView = {
 
 export type ItineraryView = {
   id: string;
+  /** Always "none" for content that's returned (grounded content is withheld). */
+  researchMode: ResearchMode;
   optionId: string;
   version: number;
   createdAt: string;
@@ -317,6 +332,8 @@ export const getLatestItinerary = cache(async (tripId: string): Promise<Itinerar
   if (schemaMissing(error)) return null;
   if (error) throw new Error(`Failed to load itinerary: ${error.message}`);
   if (!it) return null;
+  const researchMode = researchModeOf((it.overview as { researchMode?: unknown } | null)?.researchMode);
+  if (!isShareable(researchMode)) return null;
   const overview = overviewSchema.safeParse(it.overview);
   if (!overview.success) return null;
 
@@ -338,6 +355,7 @@ export const getLatestItinerary = cache(async (tripId: string): Promise<Itinerar
 
   return shared({
     id: it.id,
+    researchMode: researchMode as ResearchMode,
     optionId: it.option_id,
     version: it.version,
     createdAt: it.created_at,
@@ -372,6 +390,8 @@ export const getLatestItinerary = cache(async (tripId: string): Promise<Itinerar
 /** The getaway estimate's cost lines for an option, to compare with an itinerary built from it. */
 export const getOptionCosts = cache(async (optionId: string): Promise<CostLine[]> => {
   const supabase = await createSupabaseServerClient();
+  const { data: option } = await supabase.from("recommendation_options").select("content").eq("id", optionId).maybeSingle();
+  if (!option || !isShareable(researchModeOf((option.content as { researchMode?: unknown } | null)?.researchMode))) return [];
   const { data, error } = await supabase
     .from("plan_cost_items")
     .select("category, label, allocation, amount_cents, evidence, source_refs, note, position")
@@ -385,4 +405,27 @@ export const getOptionCosts = cache(async (optionId: string): Promise<CostLine[]
       return r.success ? [toCostLine(r.data)] : [];
     }),
   }).lines;
+});
+
+/**
+ * Whether getaway options / an itinerary were generated but are withheld
+ * because they came from Google grounding (or predate the research mode).
+ * Works before and after the grounding-restrictions migration: before it,
+ * the latest row is visible but not shareable; after it, the database hides
+ * the row, so a successful generation with no visible shareable result
+ * means it was withheld. Reads only modes and statuses, never content.
+ */
+export const getWithheldPlanning = cache(async (tripId: string) => {
+  const supabase = await createSupabaseServerClient();
+  const [{ data: set, error: e1 }, { data: it, error: e2 }, { data: runs, error: e3 }] = await Promise.all([
+    supabase.from("recommendation_sets").select("mode:summary->>researchMode").eq("trip_id", tripId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("itineraries").select("mode:overview->>researchMode").eq("trip_id", tripId).order("version", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("ai_generation_requests").select("kind").eq("trip_id", tripId).eq("status", "succeeded"),
+  ]);
+  if (schemaMissing(e1) || schemaMissing(e2) || schemaMissing(e3)) return { recommendations: false, itinerary: false };
+  if (e1 || e2 || e3) throw new Error("Failed to load planning status");
+  const generated = (kind: string) => (runs ?? []).some((r) => r.kind === kind);
+  const withheld = (row: { mode: unknown } | null, kind: string) =>
+    row ? !isShareable(researchModeOf(row.mode)) : generated(kind);
+  return { recommendations: withheld(set, "recommendations"), itinerary: withheld(it, "itinerary") };
 });

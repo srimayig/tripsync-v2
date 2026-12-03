@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BudgetFitPill, BlockersList, PerPerson, SourcesList, StaleNotice } from "@/components/planning/parts";
+import { AiSuggestionsNotice, BudgetFitPill, BlockersList, PerPerson, SourcesList, StaleNotice, WithheldNotice } from "@/components/planning/parts";
 import { ExploreButton, SelectOptionButton } from "@/components/planning/plan-actions";
 import { Alert } from "@/components/ui/form";
 import { Eyebrow, Pill } from "@/components/ui/primitives";
@@ -15,6 +15,7 @@ import {
   getGenerationStatus,
   getLatestRecommendations,
   getSelection,
+  getWithheldPlanning,
   type OptionView,
 } from "@/server/planning/queries";
 import { getRoster, getTripForMember } from "@/server/trips";
@@ -42,6 +43,7 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
     getSelection(trip.id),
     getGenerationStatus(trip.id),
   ]);
+  const withheld = await getWithheldPlanning(trip.id);
   const readiness = groupReadiness({
     expected: trip.expectedGroupSize,
     joined: roster.length,
@@ -65,7 +67,7 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
             {fixed ? `Ways to do ${trip.destination}` : "Where the group could go"}
           </h2>
           <p className="mt-3 text-ink-muted">
-            {participationSummary(readiness)} Options are researched with AI, then checked by TripSync against the
+            {participationSummary(readiness)} Options are suggested by AI, then checked by TripSync against the
             group’s dates, travel limits, needs and private budgets.
           </p>
         </div>
@@ -80,7 +82,7 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
 
       {!availability.available ? <Alert tone="info">{availability.message}</Alert> : null}
       {running ? (
-        <Alert tone="info">Options are being researched right now. Refresh this page in a minute to see them.</Alert>
+        <Alert tone="info">Options are being prepared right now. Refresh this page in a minute to see them.</Alert>
       ) : null}
       {lastFailed && !running ? <Alert>{failureMessage(last.errorCode)}</Alert> : null}
       {!readiness.canPlan ? (
@@ -90,8 +92,11 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
         <p className="text-ink-muted">The organizer will explore options once the group has checked in.</p>
       ) : null}
 
+      {withheld.recommendations && !set ? <WithheldNotice what="getaway options" canRegenerate={isOrganizer} /> : null}
+
       {set ? (
         <>
+          {set.researchMode === "none" ? <AiSuggestionsNotice what="getaway options" /> : null}
           <StaleNotice reasons={set.staleReasons} what="options" />
           {set.participation && !set.participation.everyoneIn ? (
             <p className="text-sm text-ink-muted">

@@ -15,7 +15,9 @@ pnpm.cmd ai:eval
 Remove-Item Env:AI_EVAL_LIVE
 ```
 
-Each scenario that reaches the AI makes 2 calls (grounded research + structured synthesis).
+Each scenario that reaches the AI makes 1 call (structured synthesis), or 2 when grounding is
+enabled (`AI_GROUNDING_SEARCH=true`: grounded research + synthesis); the eval uses the same
+research configuration as production.
 Scenarios over the request cap are skipped and listed. The report is written to
 `evals-output/` (git-ignored). Costs shown are estimates from the configured `AI_PRICE_*` values.
 
