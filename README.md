@@ -122,7 +122,8 @@ organizer choosing directly, and the Inspiration and Bookings & Tasks tabs say t
 - **AI alternatives** ("Always a plan B"): on an open proposal, a member can ask for compatible,
   cheaper or rebalanced alternatives. This is an explicit, confirmed click, offered once per
   proposal. It makes one ungrounded structured Gemini call behind the same authorization,
-  reservation and daily limits as planning. Each suggestion is converted to structured operations
+  reservation and daily limits as planning. The prompt contains no budget thresholds, only costs members
+  already see. Each suggestion is converted to structured operations
   and re-checked in code, and suggestions that still conflict are set aside. Survivors are stored
   as labeled AI suggestions, and adopting one makes it a normal proposal.
 - **Inspiration**: members share https links (TikTok, Instagram, YouTube or web), which are never
@@ -135,3 +136,5 @@ organizer choosing directly, and the Inspiration and Bookings & Tasks tabs say t
 
 Reusable traveler preferences (dates, budgets and departure city are asked per trip) already exist
 from the check-in: "Remember my travel style for next time" saves them privately and prefills the next check-in.
+
+Budget privacy, its mitigations and the inference risks that remain: [`docs/budget-privacy.md`](./docs/budget-privacy.md).

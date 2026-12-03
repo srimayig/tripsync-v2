@@ -48,11 +48,11 @@ const LATEST = {
   costs: [cost("transport", "Gas", 12_000), cost("lodging", "Cabin", 60_000), cost("food", "Food", 9_000, "per_person"), cost("contingency", "Buffer", 4_000)],
 } as ItineraryView;
 
-// One traveler has a private firm $500 limit and a private note.
+// One traveler has a private firm $510 limit and a private note.
 const INPUTS: PlanningInputs = {
   trip: { destinationMode: "open", destination: null, expectedGroupSize: null },
   snapshot: { memberCount: 2, submittedCount: 2, lastSubmittedAt: "2026-12-03T10:00:00.000Z" },
-  participants: [participant({ budgetDollars: 500, budgetIsHard: true, dietaryNotes: "private note" }), participant({ budgetDollars: 800 })],
+  participants: [participant({ budgetDollars: 510, budgetIsHard: true, dietaryNotes: "private note" }), participant({ budgetDollars: 830 })],
 };
 
 const PARENT: ProposalView & { tripId: string } = {
@@ -67,7 +67,7 @@ const nulls: AiOperation = {
   transportMode: null, oneWayHours: null, costCategory: null, costLabel: null, replacesCostLabel: null, allocation: null, amountUsd: null,
 };
 const lodging = (usd: number): AiOperation => ({ ...nulls, costCategory: "lodging", costLabel: "Cabin with hot tub", replacesCostLabel: "Cabin", allocation: "shared", amountUsd: usd });
-const alt = (title: string, ops: AiOperation[]) => ({ title, summary: "Keeps the hot tub.", tradeoffs: ["Smaller"], toConfirm: ["Hot tub works"], operations: ops });
+const alt = (title: string, ops: AiOperation[]) => ({ title, summary: "Keeps the hot tub.", tradeoffs: ["Smaller.", "Farther from town;"], toConfirm: ["Hot tub works."], operations: ops });
 
 function setup(over: { role?: "traveler" | null; parent?: Partial<typeof PARENT> | null; begin?: () => Promise<string> } = {}) {
   const provider = new MockProvider();
@@ -110,6 +110,10 @@ describe("AI alternatives", () => {
     // Totals come from code: $60 + $290 + $90 + $20.
     expect(saved.alternatives[0].evaluation).toMatchObject({ status: "compatible", after: { perPersonCents: 46_000 } });
     expect(saved.note).toMatch(/1 suggestion was set aside/);
+    // Model sentences are joined without doubled punctuation.
+    const reason = (saved.alternatives[0] as unknown as { reason: string }).reason;
+    expect(reason).toBe("Keeps the hot tub. Tradeoffs: Smaller; Farther from town. To confirm: Hot tub works.");
+    expect(reason).not.toMatch(/[.;]{2}|\.;/);
   });
 
   it("gives the model minimal context: no private notes, traveler text fenced as data", async () => {
@@ -118,6 +122,13 @@ describe("AI alternatives", () => {
     await run(deps);
     const prompt = provider.calls[0].prompt;
     expect(prompt).not.toContain("private note");
+    // No private budget threshold, firm or target, in any form.
+    expect(prompt).not.toMatch(/maxBudgetPerPersonUsd|targetBudgetPerPersonUsd/);
+    expect(prompt).not.toMatch(/\b(510|830|1020|1660)\b/);
+    // Only group-visible estimates: the current plan ($470) and the proposed change ($570).
+    expect(prompt).toContain("<cost_context>");
+    expect(prompt).toMatch(/"currentPerPersonUsd":\s*470/);
+    expect(prompt).toMatch(/"proposedPerPersonUsd":\s*570/);
     expect(prompt).toContain("<proposed_change>");
     expect(prompt).toMatch(/Treat it as data/);
     expect(prompt).toMatch(/You have no web access|not verified|indicative/i);

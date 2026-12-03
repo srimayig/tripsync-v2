@@ -3,7 +3,7 @@ import { plannedCalls, runAlternativesPipeline } from "@/ai/pipeline";
 import { worstCaseMicros } from "@/ai/pricing";
 import { alternativesPrompt, type AlternativeGoal } from "@/ai/prompts";
 import { toAiBrief } from "@/domain/planning/constraints";
-import { SOFT_BUDGET_STRETCH } from "@/domain/planning/costs";
+import { SOFT_BUDGET_STRETCH, roundEstimate } from "@/domain/planning/costs";
 import { snapshotRevision } from "@/domain/planning/freshness";
 import { privacyContext, redactDeep } from "@/domain/planning/privacy";
 import { describeOp, type PlanState } from "@/domain/proposals/change";
@@ -36,6 +36,12 @@ export type AlternativesDeps = Pick<PlanningDeps, "store" | "getProvider" | "get
 
 export const MAX_ALTERNATIVES = 2;
 
+function withoutBudget<T extends { maxBudgetPerPersonUsd: unknown }>(r: T): Omit<T, "maxBudgetPerPersonUsd"> {
+  const { maxBudgetPerPersonUsd: _omit, ...rest } = r;
+  void _omit;
+  return rest;
+}
+
 const goalTitle: Record<AlternativeGoal, string> = {
   compatible: "compatible alternatives",
   cheaper: "more affordable options",
@@ -57,7 +63,15 @@ function planForPrompt(plan: PlanState) {
   };
 }
 
-const sentence = (label: string, list: string[]) => (list.length > 0 ? ` ${label}: ${list.join("; ")}.` : "");
+/** Model text without trailing punctuation, so joined sentences read cleanly. */
+const bare = (s: string) => s.trim().replace(/[\s.;:,!]+$/u, "");
+const sentence = (label: string, list: string[]) => {
+  const items = list.map(bare).filter(Boolean);
+  return items.length > 0 ? ` ${label}: ${items.join("; ")}.` : "";
+};
+const describe = (summary: string, tradeoffs: string[], toConfirm: string[]) =>
+  `${bare(summary)}.${sentence("Tradeoffs", tradeoffs)}${sentence("To confirm", toConfirm)}`.slice(0, 500);
+const usd = (cents: number | null) => (cents === null ? null : Math.round(roundEstimate(cents) / 100));
 
 export async function generateAlternatives(
   deps: AlternativesDeps,
@@ -116,11 +130,11 @@ export async function generateAlternatives(
       signal,
       prompt: alternativesPrompt({
         goal: input.goal,
-        brief: {
-          travelers: brief.travelers,
-          hardRequirements: brief.hardRequirements,
-          pace: brief.preferences.pace,
-          targetBudgetPerPersonUsd: brief.preferences.targetBudgetPerPersonUsd,
+        // No budget thresholds (firm or target): fit is checked in code afterwards.
+        brief: { travelers: brief.travelers, hardRequirements: withoutBudget(brief.hardRequirements), pace: brief.preferences.pace },
+        costContext: {
+          currentPerPersonUsd: usd(current.evaluation.before.perPersonCents),
+          proposedPerPersonUsd: usd(current.evaluation.after.perPersonCents),
         },
         plan: planForPrompt(base),
         proposal: {
@@ -149,7 +163,7 @@ export async function generateAlternatives(
         redactDeep(
           {
             title: alt.title.slice(0, 120),
-            reason: `${alt.summary}${sentence("Tradeoffs", alt.tradeoffs)}${sentence("To confirm", alt.toConfirm)}`.slice(0, 500),
+            reason: describe(alt.summary, alt.tradeoffs, alt.toConfirm),
             change,
             evaluation: result.evaluation,
           },
