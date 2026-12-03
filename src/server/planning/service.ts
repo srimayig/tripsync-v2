@@ -15,7 +15,7 @@ import type { AiOption } from "@/domain/planning/ai-schemas";
 import { buildGroupConstraints, type Blocker } from "@/domain/planning/constraints";
 import { snapshotRevision } from "@/domain/planning/freshness";
 import { groupReadiness, partialPlanningNotice } from "@/domain/planning/readiness";
-import { createPlanLogger, type PlanLogger } from "./log";
+import { createPlanLogger, type PlanKind, type PlanLogger } from "./log";
 import { buildItineraryPayload, buildRecommendationPayload } from "./payload";
 import { SOFT_BUDGET_STRETCH } from "@/domain/planning/costs";
 import { privacyContext } from "@/domain/planning/privacy";
@@ -60,10 +60,10 @@ export type PlanningDeps = {
   /** Overall deadline for one generation, across all calls. */
   deadlineMs?: number;
   /** Diagnostics sink; a fresh structured logger per call by default. */
-  logger?: (kind: "recommendations" | "itinerary") => PlanLogger;
+  logger?: (kind: PlanKind) => PlanLogger;
 };
 
-const THINKING_ALLOWANCE: Record<AiConfig["thinkingLevel"], number> = {
+export const THINKING_ALLOWANCE: Record<AiConfig["thinkingLevel"], number> = {
   MINIMAL: 1_024,
   LOW: 4_096,
   MEDIUM: 12_288,
@@ -85,9 +85,9 @@ const FAIL_CODE: Record<AiErrorCode, FailCode> = {
 
 const GENERIC = "Something went wrong while planning, so nothing was saved. Try again in a few minutes.";
 
-const refuse = (message: string): PlanResult => ({ status: "error", message, recorded: false });
+export const refuse = (message: string): PlanResult => ({ status: "error", message, recorded: false });
 
-function provider(deps: PlanningDeps, log: PlanLogger) {
+export function provider(deps: Pick<PlanningDeps, "getProvider">, log: PlanLogger) {
   try {
     const p = deps.getProvider();
     log.log("provider", { outcome: "ok" });
@@ -101,8 +101,8 @@ function provider(deps: PlanningDeps, log: PlanLogger) {
   }
 }
 
-async function runGuarded(
-  deps: PlanningDeps,
+export async function runGuarded(
+  deps: Pick<PlanningDeps, "store" | "deadlineMs">,
   log: PlanLogger,
   requestId: string,
   work: (signal: AbortSignal) => Promise<string>,
@@ -132,7 +132,7 @@ async function runGuarded(
   }
 }
 
-function recorder(deps: PlanningDeps, log: PlanLogger, requestId: string, config: AiConfig): RecordCall {
+export function recorder(deps: Pick<PlanningDeps, "store">, log: PlanLogger, requestId: string, config: AiConfig): RecordCall {
   return async (operation, usage, succeeded) => {
     const estimatedMicros = estimateMicros(usage, config.prices);
     log.log("call", {
@@ -150,8 +150,8 @@ function recorder(deps: PlanningDeps, log: PlanLogger, requestId: string, config
   };
 }
 
-async function begin(
-  deps: PlanningDeps,
+export async function begin(
+  deps: Pick<PlanningDeps, "store">,
   log: PlanLogger,
   args: Parameters<PlanningStore["begin"]>[0],
 ): Promise<{ requestId: string } | PlanResult> {
@@ -232,6 +232,7 @@ export async function generateRecommendations(
   log.log("constraints", { outcome: "ok" });
 
   const { provider: p, config } = ai;
+  const ideas = (await deps.store.loadIdeas?.(input.tripId)) ?? [];
   const research = planningResearch(p, config).recommendations;
   log.log("research_mode", { mode: research?.mode ?? "none" });
   const started = await begin(deps, log, {
@@ -257,6 +258,7 @@ export async function generateRecommendations(
       provider: p,
       research,
       constraints,
+      ideas,
       record: recorder(deps, log, requestId, config),
       signal,
     });

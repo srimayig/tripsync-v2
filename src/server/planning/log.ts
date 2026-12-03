@@ -9,6 +9,9 @@ import type { AiErrorDetail } from "@/ai/provider";
  * log prompts, model output, traveler answers, budgets, names or keys.
  */
 
+/** What a planning run produces. */
+export type PlanKind = "recommendations" | "itinerary" | "alternative";
+
 export type PlanStage =
   | "start"
   | "authorize"
@@ -27,7 +30,10 @@ export type PlanStage =
 
 export type LogFields = {
   outcome?: "ok" | "refused" | "blocked" | "needs_confirmation" | "error";
-  kind?: "recommendations" | "itinerary";
+  kind?: PlanKind;
+  /** Alternatives: how many were found and how many passed TripSync's checks. */
+  alternatives?: number;
+  compatible?: number;
   requestId?: string;
   operation?: string;
   code?: string;
@@ -59,7 +65,7 @@ export type PlanLogger = {
 };
 
 export function createPlanLogger(
-  kind: "recommendations" | "itinerary",
+  kind: PlanKind,
   sink: Pick<Console, "info" | "error"> = console,
 ): PlanLogger {
   const correlationId = crypto.randomUUID();

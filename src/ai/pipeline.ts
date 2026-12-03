@@ -1,5 +1,5 @@
 import type { AiItinerary, AiOption } from "@/domain/planning/ai-schemas";
-import { aiItinerary, aiRecommendations } from "@/domain/planning/ai-schemas";
+import { aiAlternatives, aiItinerary, aiRecommendations, type AiAlternatives } from "@/domain/planning/ai-schemas";
 import { toAiBrief, type GroupConstraints } from "@/domain/planning/constraints";
 import { nearDuplicateIndexes } from "@/domain/planning/distinct";
 import {
@@ -20,6 +20,7 @@ import {
   itinerarySynthesisPrompt,
   recommendationResearchPrompt,
   recommendationSynthesisPrompt,
+  type TravelerIdea,
 } from "./prompts";
 import { AiError, type AiProvider, type GroundedSource } from "./provider";
 import type { ResearchSource } from "./research";
@@ -42,10 +43,13 @@ export type RecordCall = (operation: string, usage: Usage, succeeded: boolean) =
 export const TOKEN_BOUNDS = {
   research: { maxInputTokens: 6_000, maxOutputTokens: 3_000 },
   synthesis: { maxInputTokens: 16_000, maxOutputTokens: 8_000 },
+  alternatives: { maxInputTokens: 8_000, maxOutputTokens: 3_000 },
 } as const;
 
 /** Planned calls, for reserving worst-case spend before starting. */
-export function plannedCalls(kind: "recommendations" | "itinerary", maxThinkingTokens: number, researched: boolean): CallBound[] {
+export function plannedCalls(kind: "recommendations" | "itinerary" | "alternative", maxThinkingTokens: number, researched: boolean): CallBound[] {
+  // Alternatives: one bounded, ungrounded call, never researched.
+  if (kind === "alternative") return [{ ...TOKEN_BOUNDS.alternatives, maxThinkingTokens, grounded: false }];
   const research = { ...TOKEN_BOUNDS.research, maxThinkingTokens, grounded: true };
   const synthesis = { ...TOKEN_BOUNDS.synthesis, maxThinkingTokens, grounded: false };
   // Itineraries may make one repair attempt.
@@ -97,6 +101,8 @@ export async function runRecommendationPipeline(args: {
   /** External research, or null for an explicitly ungrounded run. */
   research: ResearchSource | null;
   constraints: GroupConstraints;
+  /** Inspiration-board ideas members chose to use in planning (text only). */
+  ideas?: TravelerIdea[];
   record: RecordCall;
   signal?: AbortSignal;
 }): Promise<RecommendationOutcome> {
@@ -120,7 +126,7 @@ export async function runRecommendationPipeline(args: {
     provider.generateStructured({
       operation: "recommendations.synthesis",
       system: "You produce structured, honest travel plans that follow every rule given.",
-      prompt: recommendationSynthesisPrompt(brief, source ? research : null),
+      prompt: recommendationSynthesisPrompt(brief, source ? research : null, args.ideas ?? []),
       schema: aiRecommendations,
       maxOutputTokens: TOKEN_BOUNDS.synthesis.maxOutputTokens,
       signal,
@@ -250,4 +256,32 @@ export function estimateLines(option: AiOption) {
 /** Today's date (UTC) for research prompts, so the model prefers current figures. */
 function today() {
   return new Date().toISOString().slice(0, 10);
+}
+
+// ---------------------------------------------------------------------------
+// Alternatives to a proposed change
+// ---------------------------------------------------------------------------
+
+/**
+ * One structured, ungrounded call. The result is only a proposal: code
+ * converts every operation, re-applies it to the current plan and re-checks
+ * it against the group's constraints before anyone sees it.
+ */
+export async function runAlternativesPipeline(args: {
+  provider: AiProvider;
+  prompt: string;
+  record: RecordCall;
+  signal?: AbortSignal;
+}): Promise<AiAlternatives> {
+  const result = await tracked("alternatives.synthesis", args.record, () =>
+    args.provider.generateStructured({
+      operation: "alternatives.synthesis",
+      system: "You suggest small, realistic changes to a group trip plan, following every rule given.",
+      prompt: args.prompt,
+      schema: aiAlternatives,
+      maxOutputTokens: TOKEN_BOUNDS.alternatives.maxOutputTokens,
+      signal: args.signal,
+    }),
+  );
+  return result.data;
 }

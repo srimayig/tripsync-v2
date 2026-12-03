@@ -4,7 +4,7 @@ import { AiError } from "@/ai/provider";
 import { MockProvider, USAGE } from "@/test/mock-provider";
 import { OPEN_TRIP, itinerary, option, participant } from "@/test/planning-fixtures";
 import { generateItinerary, generateRecommendations, type PlanningDeps } from "./service";
-import type { PlanLogger } from "./log";
+import type { PlanKind, PlanLogger } from "./log";
 import { BeginRefused, StoreError, parsePlanningInputs, type PlanningInputs, type PlanningStore } from "./store";
 
 vi.mock("server-only", () => ({}));
@@ -50,6 +50,7 @@ function fakeStore(data: PlanningInputs = inputs()) {
     fail: vi.fn<PlanningStore["fail"]>(async () => {}),
     saveRecommendations: vi.fn<PlanningStore["saveRecommendations"]>(async () => "set-id"),
     saveItinerary: vi.fn<PlanningStore["saveItinerary"]>(async () => "itinerary-id"),
+    saveAlternatives: vi.fn<PlanningStore["saveAlternatives"]>(async () => 0),
   };
   return store;
 }
@@ -57,7 +58,7 @@ function fakeStore(data: PlanningInputs = inputs()) {
 /** Captures structured log lines so tests can check what is (and isn't) logged. */
 function captureLogs() {
   const lines: Record<string, unknown>[] = [];
-  const logger = (kind: "recommendations" | "itinerary"): PlanLogger => {
+  const logger = (kind: PlanKind): PlanLogger => {
     const push = (level: string) => (stage: string, fields: object = {}) =>
       lines.push(JSON.parse(JSON.stringify({ level, kind, stage, ...fields })));
     return { correlationId: "test", log: push("info"), error: push("error") };

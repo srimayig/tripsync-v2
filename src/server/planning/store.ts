@@ -3,6 +3,8 @@ import { z } from "zod";
 import { parseSubmittedAnswers } from "@/domain/checkin/schema";
 import type { PlanningParticipant, PlanningTrip } from "@/domain/planning/constraints";
 import type { InputSnapshot } from "@/domain/planning/freshness";
+import type { TravelerIdea } from "@/ai/prompts";
+import { ideasForPlanning, PLATFORMS } from "@/domain/inspiration/links";
 import { getAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -19,7 +21,7 @@ export type PlanningInputs = {
 export type BeginArgs = {
   tripId: string;
   userId: string;
-  kind: "recommendations" | "itinerary";
+  kind: "recommendations" | "itinerary" | "alternative";
   inputRevision: string;
   participantCount: number;
   optionId: string | null;
@@ -52,6 +54,10 @@ export interface PlanningStore {
   fail(requestId: string, code: FailCode): Promise<void>;
   saveRecommendations(requestId: string, payload: unknown): Promise<string>;
   saveItinerary(requestId: string, payload: unknown): Promise<string>;
+  /** Saves AI alternatives for a proposal as suggestions; returns how many. */
+  saveAlternatives(requestId: string, parentId: string, payload: unknown): Promise<number>;
+  /** Inspiration ideas members chose to use in planning (optional seam). */
+  loadIdeas?(tripId: string): Promise<TravelerIdea[]>;
 }
 
 /** Errors raised by ai_begin_generation that the user should hear about. */
@@ -199,5 +205,31 @@ export const supabasePlanningStore: PlanningStore = {
     const { data, error } = await getAdminClient().rpc("save_itinerary", { p_request_id: requestId, p_payload: payload });
     if (error) rpcError(error);
     return z.uuid().parse(data);
+  },
+
+  async saveAlternatives(requestId, parentId, payload) {
+    const { data, error } = await getAdminClient().rpc("save_alternatives", {
+      p_request_id: requestId,
+      p_parent_id: parentId,
+      p_payload: payload,
+    });
+    if (error) rpcError(error);
+    return z.number().int().parse(data);
+  },
+
+  async loadIdeas(tripId) {
+    const { data, error } = await getAdminClient()
+      .from("inspiration_items")
+      .select("title, note, place, platform")
+      .eq("trip_id", tripId)
+      .eq("use_in_planning", true)
+      .order("created_at", { ascending: false })
+      .limit(8);
+    // Optional input: before the collaboration migration, or on error, plan without ideas.
+    if (error) return [];
+    const rows = z
+      .array(z.object({ title: z.string().nullable(), note: z.string().nullable(), place: z.string().nullable(), platform: z.enum(PLATFORMS) }))
+      .safeParse(data);
+    return rows.success ? ideasForPlanning(rows.data) : [];
   },
 };

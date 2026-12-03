@@ -111,3 +111,50 @@ export const aiItinerary = z.object({
   verificationNeeded: z.array(shortText(200)).max(8),
 });
 export type AiItinerary = z.infer<typeof aiItinerary>;
+
+// ---------------------------------------------------------------------------
+// Alternatives to a proposed itinerary change
+// ---------------------------------------------------------------------------
+
+export const ALTERNATIVE_ACTIONS = ["replace_item", "add_item", "remove_item", "set_cost", "remove_cost"] as const;
+
+/**
+ * One operation, flat (every field present, null when unused) so the
+ * provider schema stays simple. Code converts it to a validated change
+ * operation (src/domain/proposals) and drops anything that doesn't fit.
+ */
+export const aiOperation = z.object({
+  action: z.enum(ALTERNATIVE_ACTIONS),
+  day: z.number().int().min(1).max(15).nullable(),
+  position: z.number().int().min(1).max(20).nullable(),
+  slot: z.enum(ITINERARY_SLOTS).nullable(),
+  kind: z.enum(ITINERARY_KINDS).nullable(),
+  title: z.string().trim().max(90).nullable(),
+  details: z.string().trim().max(240).nullable(),
+  durationMinutes: z.number().int().min(0).max(720).nullable(),
+  stayType: z.enum(ids(STAY_TYPES)).nullable(),
+  transportMode: z.enum(ids(TRANSPORT_MODES)).nullable(),
+  oneWayHours: z.number().min(0).max(24).nullable(),
+  costCategory: z.enum(COST_CATEGORIES).nullable(),
+  costLabel: z.string().trim().max(80).nullable(),
+  replacesCostLabel: z.string().trim().max(80).nullable(),
+  allocation: z.enum(["per_person", "shared"]).nullable(),
+  amountUsd: z.number().int().min(0).max(20_000).nullable(),
+});
+export type AiOperation = z.infer<typeof aiOperation>;
+
+export const aiAlternatives = z.object({
+  alternatives: z
+    .array(
+      z.object({
+        title: shortText(80),
+        summary: shortText(300),
+        tradeoffs: z.array(shortText(160)).max(3),
+        toConfirm: z.array(shortText(160)).max(3),
+        operations: z.array(aiOperation).min(1).max(6),
+      }),
+    )
+    .max(2),
+  noneFoundReason: z.string().trim().max(300),
+});
+export type AiAlternatives = z.infer<typeof aiAlternatives>;
