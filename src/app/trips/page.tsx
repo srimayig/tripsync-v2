@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { Container, Eyebrow, Pill } from "@/components/ui/primitives";
+import { memberLandingPath } from "@/domain/trip/stage";
 import { requireUser } from "@/server/auth";
 import { listMyTrips } from "@/server/trips";
 
@@ -55,7 +56,7 @@ async function TripList() {
         return (
           <li key={t.id}>
             <Link
-              href={needsCheckin ? `/trips/${t.id}/check-in` : `/trips/${t.id}`}
+              href={memberLandingPath(t.id, t.myCheckin)}
               className="group flex flex-col gap-3 py-6 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0">

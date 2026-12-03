@@ -46,7 +46,8 @@ async function Overview({
     expectedGroupSize: trip.expectedGroupSize,
     conflictCount: sync.findings.filter((f) => f.kind === "conflict").length,
   });
-  const [primary, ...secondary] = actions;
+  // The member's own check-in prompt is shown by the Trip HQ layout on every tab.
+  const [primary, ...secondary] = actions.filter((a) => a.id !== "start_checkin" && a.id !== "finish_checkin");
   const expected = Math.max(trip.expectedGroupSize ?? 0, roster.length);
 
   return (
@@ -81,7 +82,9 @@ async function Overview({
                 className="size-6 shrink-0 transition-transform duration-300 motion-safe:group-hover:translate-x-1"
               />
             </Link>
-          ) : null}
+          ) : (
+            <p className="mt-4 text-ink-muted">Nothing else needs you right now. Group Sync updates as people check in.</p>
+          )}
           {secondary.length > 0 ? (
             <ul className="mt-4 divide-y divide-line border-y border-line">
               {secondary.map((a) => (

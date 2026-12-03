@@ -5,6 +5,7 @@ const ORGANIZER = "11111111-1111-4111-8111-111111111111";
 const FRIEND = "22222222-2222-4222-8222-222222222222";
 const STRANGER = "33333333-3333-4333-8333-333333333333";
 const FRIEND_2 = "44444444-4444-4444-8444-444444444444";
+const HOST = "55555555-5555-4555-8555-555555555555";
 
 let db: TestDb;
 
@@ -14,6 +15,7 @@ beforeAll(async () => {
   await signUp(db, FRIEND, "Jordan");
   await signUp(db, STRANGER, "Sam");
   await signUp(db, FRIEND_2, "Priya");
+  await signUp(db, HOST, "Alex");
 });
 
 async function createTrip(userId: string, name = "Tahoe weekend") {
@@ -421,6 +423,113 @@ describe("check-ins and privacy", () => {
       db.query<{ g: { checkins: unknown[] } }>("select public.get_group_sync_inputs($1) as g", [tripId]),
     );
     expect(g.rows[0].g.checkins).toHaveLength(0);
+  });
+});
+
+describe("joining, then checking in (the data the app routes on)", () => {
+  // Mirrors getMyCheckinProgress: the caller's own row, read under RLS.
+  async function myProgress(userId: string, tripId: string) {
+    const r = await as(db, userId, () =>
+      db.query<{ status: string; current_step: string | null }>(
+        "select status, current_step from public.trip_checkins where trip_id = $1 and user_id = $2",
+        [tripId, userId],
+      ),
+    );
+    return r.rows[0] ?? null;
+  }
+
+  async function saveDraft(userId: string, tripId: string, step: string) {
+    await as(db, userId, () =>
+      db.query(
+        "insert into public.trip_checkins (trip_id, status, answers, current_step) values ($1, 'draft', $2, $3)",
+        [tripId, JSON.stringify({ departureCity: "Davis, CA" }), step],
+      ),
+    );
+  }
+
+  async function memberships(userId: string, tripId: string) {
+    const r = await db.query<{ n: number }>(
+      "select count(*)::int as n from public.trip_members where trip_id = $1 and user_id = $2",
+      [tripId, userId],
+    );
+    return r.rows[0].n;
+  }
+
+  it("a new member has no check-in yet, so they are sent to start one", async () => {
+    const tripId = await createTrip(HOST);
+    await submitCheckin(HOST, tripId, 40_000);
+    const { token } = await createInvite(HOST, tripId);
+
+    expect(await join(FRIEND, token)).toBe(tripId);
+    // The organizer's submitted check-in must never leak into the new member's status.
+    expect(await myProgress(FRIEND, tripId)).toBeNull();
+    const roster = await as(db, FRIEND, () =>
+      db.query<{ checkin_status: string; is_me: boolean }>("select checkin_status, is_me from public.get_trip_roster($1)", [
+        tripId,
+      ]),
+    );
+    expect(roster.rows.find((r) => r.is_me)?.checkin_status).toBe("not_started");
+  });
+
+  it("a returning member with an incomplete check-in keeps their draft and saved step", async () => {
+    const tripId = await createTrip(HOST);
+    const { token, id } = await createInvite(HOST, tripId);
+    await join(FRIEND, token);
+    await saveDraft(FRIEND, tripId, "budget");
+
+    expect(await join(FRIEND, token)).toBe(tripId);
+    expect(await myProgress(FRIEND, tripId)).toEqual({ status: "draft", current_step: "budget" });
+    expect(await memberships(FRIEND, tripId)).toBe(1);
+    const uses = await db.query<{ use_count: number }>("select use_count from public.trip_invitations where id = $1", [id]);
+    expect(uses.rows[0].use_count).toBe(1);
+  });
+
+  it("a returning member who already submitted stays submitted with answers intact", async () => {
+    const tripId = await createTrip(HOST);
+    const { token } = await createInvite(HOST, tripId);
+    await join(FRIEND, token);
+    await submitCheckin(FRIEND, tripId, 25_000, { departureCity: "Davis, CA" });
+
+    expect(await join(FRIEND, token)).toBe(tripId);
+    const row = await as(db, FRIEND, () =>
+      db.query<{ status: string; budget_max_cents: number; answers: { departureCity: string } }>(
+        "select status, budget_max_cents, answers from public.trip_checkins where trip_id = $1",
+        [tripId],
+      ),
+    );
+    expect(row.rows).toEqual([{ status: "submitted", budget_max_cents: 25_000, answers: { departureCity: "Davis, CA" } }]);
+  });
+
+  it("a returning member can still re-enter after the link is revoked", async () => {
+    const tripId = await createTrip(HOST);
+    const { token, id } = await createInvite(HOST, tripId);
+    await join(FRIEND, token);
+    await as(db, HOST, () =>
+      db.query("update public.trip_invitations set revoked_at = now() where id = $1", [id]),
+    );
+    expect(await join(FRIEND, token)).toBe(tripId);
+    await expect(join(STRANGER, token)).rejects.toThrow(/invitation_revoked/);
+  });
+
+  it("non-members can neither start a check-in nor read anyone's progress", async () => {
+    const tripId = await createTrip(HOST);
+    const { token } = await createInvite(HOST, tripId);
+    await join(FRIEND, token);
+    await saveDraft(FRIEND, tripId, "vibe");
+
+    const peek = await as(db, STRANGER, () =>
+      db.query("select status from public.trip_checkins where trip_id = $1", [tripId]),
+    );
+    expect(peek.rows).toHaveLength(0);
+    await expect(
+      as(db, STRANGER, () =>
+        db.query("insert into public.trip_checkins (trip_id, status, answers) values ($1, 'draft', '{}')", [tripId]),
+      ),
+    ).rejects.toThrow(/foreign key/);
+    await expect(
+      as(db, STRANGER, () => db.query("select * from public.get_trip_roster($1)", [tripId])),
+    ).rejects.toThrow();
+    await expect(join(null as unknown as string, token)).rejects.toThrow(/permission denied/);
   });
 });
 

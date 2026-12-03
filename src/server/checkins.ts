@@ -8,7 +8,7 @@ import {
   type CheckInContext,
   type CheckInForm,
 } from "@/domain/checkin/schema";
-import { isStepId, type StepId } from "@/domain/checkin/steps";
+import { STEPS, isStepId, type StepId } from "@/domain/checkin/steps";
 import type { CheckinStatus } from "@/domain/trip/stage";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { UserFacingError } from "./errors";
@@ -61,6 +61,34 @@ export async function getMyCheckin(tripId: string, userId: string): Promise<MyCh
     form,
     step: isStepId(row.current_step) ? row.current_step : null,
     fromPreferences: false,
+  };
+}
+
+export type CheckinProgress = {
+  status: CheckinStatus;
+  /** 1-based position of the saved step for a draft, otherwise null. */
+  progress: { stepNumber: number; totalSteps: number } | null;
+};
+
+/**
+ * Just the current user's check-in status and saved step, for routing and
+ * prompts. RLS limits trip_checkins to the caller's own row.
+ */
+export async function getMyCheckinProgress(tripId: string, userId: string): Promise<CheckinProgress> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("trip_checkins")
+    .select("status, current_step")
+    .eq("trip_id", tripId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw new Error(`Failed to load check-in status: ${error.message}`);
+  if (!data) return { status: "not_started", progress: null };
+  const row = checkinRow.pick({ status: true, current_step: true }).parse(data);
+  const index = isStepId(row.current_step) ? STEPS.findIndex((s) => s.id === row.current_step) : -1;
+  return {
+    status: row.status,
+    progress: row.status === "draft" && index >= 0 ? { stepNumber: index + 1, totalSteps: STEPS.length } : null,
   };
 }
 

@@ -2,8 +2,10 @@ import { Compass, MapPin } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Container, Pill } from "@/components/ui/primitives";
-import { STAGE_LABEL, deriveStage } from "@/domain/trip/stage";
+import { CheckinBanner } from "@/components/trip-hq/checkin-banner";
+import { STAGE_LABEL, checkinPrompt, deriveStage } from "@/domain/trip/stage";
 import { requireUser } from "@/server/auth";
+import { getMyCheckinProgress } from "@/server/checkins";
 import { getRoster, getTripForMember } from "@/server/trips";
 import { TripTabs, TripTabsFallback } from "./trip-tabs";
 
@@ -22,9 +24,25 @@ export default function TripHqLayout({ children, params }: LayoutProps<"/trips/[
           </div>
         </Container>
       </div>
-      <Container className="pt-10">{children}</Container>
+      <Container className="pt-10">
+        <Suspense fallback={null}>
+          <MyCheckinBanner params={params} />
+        </Suspense>
+        {children}
+      </Container>
     </div>
   );
+}
+
+/** Shown on every Trip HQ tab until the member has submitted their check-in. */
+async function MyCheckinBanner({ params }: { params: LayoutProps<"/trips/[tripId]">["params"] }) {
+  const { tripId } = await params;
+  const user = await requireUser(`/trips/${tripId}`);
+  const trip = await getTripForMember(tripId, user.id);
+  if (!trip) return null;
+  const { status, progress } = await getMyCheckinProgress(trip.id, user.id);
+  const prompt = checkinPrompt(trip.id, status, progress);
+  return prompt ? <CheckinBanner prompt={prompt} /> : null;
 }
 
 async function TripHeader({ params }: { params: LayoutProps<"/trips/[tripId]">["params"] }) {

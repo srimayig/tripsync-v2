@@ -105,3 +105,51 @@ export function nextActions(args: {
 
   return actions;
 }
+
+// ---------------------------------------------------------------------------
+// Member onboarding: one rule for where a member lands and what they're asked
+// to do next, used after joining, from My trips and across Trip HQ.
+// ---------------------------------------------------------------------------
+
+export function tripHqPath(tripId: string): string {
+  return `/trips/${tripId}`;
+}
+
+export function checkinPath(tripId: string): string {
+  return `/trips/${tripId}/check-in`;
+}
+
+/**
+ * Where a member should land when entering a trip (e.g. right after joining):
+ * their check-in until it's submitted (resuming a saved draft), then Trip HQ.
+ */
+export function memberLandingPath(tripId: string, myCheckin: CheckinStatus): string {
+  return myCheckin === "submitted" ? tripHqPath(tripId) : checkinPath(tripId);
+}
+
+export type CheckinPrompt = { title: string; detail: string; cta: string; href: string };
+
+/** The Trip HQ call to action for a member who hasn't submitted, or null. */
+export function checkinPrompt(
+  tripId: string,
+  myCheckin: CheckinStatus,
+  progress: { stepNumber: number; totalSteps: number } | null,
+): CheckinPrompt | null {
+  if (myCheckin === "submitted") return null;
+  if (myCheckin === "draft") {
+    return {
+      title: "Finish your check-in",
+      detail: progress
+        ? `Your answers are saved. Pick up at step ${progress.stepNumber} of ${progress.totalSteps}.`
+        : "Your answers are saved. Pick up where you left off.",
+      cta: "Resume check-in",
+      href: checkinPath(tripId),
+    };
+  }
+  return {
+    title: "Start your check-in",
+    detail: "A few quick questions so the plan fits you. Your budget stays private.",
+    cta: "Start check-in",
+    href: checkinPath(tripId),
+  };
+}
