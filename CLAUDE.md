@@ -39,7 +39,17 @@ Flagship: **Trip HQ** with continuous group constraint reconciliation.
     validate rows with Zod at the boundary. Server Actions in `src/app/**/actions.ts` stay thin
     and re-validate every argument.
   - `src/lib/supabase` — DB/auth clients; `src/lib/env.ts` — validated env.
-  - `src/ai` — provider interface and task-specific structured operations.
+  - `src/ai` — provider seam (`provider.ts`), Gemini adapter, prompts, and the planning pipeline:
+    grounded research call (Search/Maps) → separate structured-output call → domain validation.
+    (Verified: the configured model does not search when grounding and a response schema are
+    combined in one request.) Sources come only from grounding metadata; the model cites them by
+    number. Every call sets output/thinking bounds, a timeout, ≤2 attempts and
+    `automaticContinuation: false`. Errors map to safe `AiError` codes; never surface provider text.
+  - `src/server/planning` — paid-AI orchestration. Order is fixed: authorize organizer → AI
+    available → readiness (partial group needs explicit confirmation) → deterministic blockers
+    (no AI call) → `ai_begin_generation` reservation/limits → pipeline → atomic save. Uses the
+    server-only admin client (`SUPABASE_SECRET_KEY`) only after authorization, and only for the
+    service_role planning functions. Never trigger AI on render, refresh or background work.
   - `src/integrations` — external travel data (when added).
   - `supabase/migrations` — SQL migrations; every table gets explicit least-privilege GRANTs
     (auto-grants are off) plus RLS. Never edit an applied migration; add a new one.
@@ -47,7 +57,11 @@ Flagship: **Trip HQ** with continuous group constraint reconciliation.
     (empty `search_path`, caller from `auth.uid()`, membership checked inside, minimal output).
     RLS policies only reference the caller's own `trip_members` rows (no recursion).
   - `supabase/tests` — PGlite-based authorization tests that run the real migrations.
-- Money is integer cents. Totals are computed in `src/domain`, never by AI.
+- Money is integer cents. Totals are computed in `src/domain`, never by AI. A plan is never
+  called affordable while material costs are unknown; hard budgets are ceilings, soft budgets
+  targets (`SOFT_BUDGET_STRETCH`). Display estimates rounded (`roundEstimate`).
+- AI sees only `toAiBrief` (anonymous; binding budget limits only). Members see only
+  `toGroupView` and budget-fit wording that never says whose limit was hit.
 - Private traveler data (budget, dietary/accessibility needs, departure city, notes) is never
   returned per traveler to other members — only unlinked aggregates; budgets only as a coarse
   band once ≥3 exist (`get_group_sync_inputs`).
@@ -63,6 +77,7 @@ Flagship: **Trip HQ** with continuous group constraint reconciliation.
 ## Commands
 
 `pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` (domain + DB authz) ·
-`pnpm check` (all). Migrations: `pnpm supabase migration list --remote`, `pnpm supabase db push --remote`
+`pnpm check` (all). `pnpm ai:eval` is a live, billable model comparison (needs
+`AI_EVAL_LIVE=1`); default tests never call a paid API (use `src/test/mock-provider.ts`). Migrations: `pnpm supabase migration list --remote`, `pnpm supabase db push --remote`
 (only with explicit approval; never `supabase config push`). `/dev/check-in-preview` (dev only)
 renders the wizard with in-memory actions.

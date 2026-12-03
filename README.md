@@ -26,9 +26,10 @@ pnpm dev                     # http://localhost:3000
 | `pnpm build`     | Production build                   |
 | `pnpm test`      | Domain unit tests + DB authorization tests (PGlite) |
 | `pnpm check`     | Lint + typecheck + tests + build   |
+| `pnpm ai:eval`   | **Live, billable** model comparison; does nothing unless `AI_EVAL_LIVE=1` |
 
-`GET /api/health` reports whether Supabase and AI credentials are **present** (not whether
-they work).
+`GET /api/health` reports whether Supabase is configured and the AI state (`ready`, `disabled`,
+`not_configured`, `misconfigured`), never values and not whether the provider works.
 
 ## Structure
 
@@ -47,12 +48,16 @@ src/
   content/             static content (photo registry)
   components/check-in/ adaptive check-in wizard and controls
   components/trip-hq/  Group Sync panel, empty states
+  components/planning/ getaway cards, cost tables, checks, sources, planning buttons
   domain/              pure business logic: check-in schema/steps, Group Sync, trip stage, money
+    planning/          readiness, group constraints, costs, AI output schemas, validation, freshness
   server/              application services (auth, trips, invitations, check-ins)
-  ai/                  server-only AI provider interface (no provider chosen yet)
+    planning/          AI planning orchestration, trusted store, read models
+  ai/                  provider seam, Gemini adapter, prompts, research → synthesis pipeline, pricing
+  evals/               synthetic scenarios + scoring; live comparison is opt-in (pnpm ai:eval)
   lib/
     env.ts             Zod-validated environment
-    supabase/          browser, server and proxy clients
+    supabase/          browser, server, proxy and server-only admin (secret key) clients
   proxy.ts             refreshes Supabase session cookies (Next 16 "middleware")
 supabase/migrations/   SQL migrations, explicit grants + RLS on every table
 supabase/tests/        authorization tests that run the real migrations in PGlite
@@ -62,3 +67,18 @@ supabase/tests/        authorization tests that run the real migrations in PGlit
 
 See [`.env.example`](./.env.example). Only `NEXT_PUBLIC_*` values reach the browser. Never put
 the Supabase secret/service-role key or AI keys in a `NEXT_PUBLIC_` variable.
+
+## AI planning
+
+Organizers press **Explore group getaways** (Getaways tab) to get up to three options, choose one
+to develop, then **Build the itinerary**. Nothing calls the AI on page load. Each run:
+authorizes the organizer → checks readiness (explicit confirmation for a partial group) →
+detects hard-constraint conflicts deterministically (no AI call) → reserves worst-case
+estimated spend atomically in Postgres (per-user, per-trip, app-wide and daily-spend limits;
+one run per trip at a time) → grounded research (Google Search / Maps) → structured synthesis
+→ deterministic validation (budgets checked privately, costs computed in code) → atomic save.
+
+Requires `AI_*` settings and `SUPABASE_SECRET_KEY` (see `.env.example`), plus the
+`20261204000000_planning` migration. `AI_ENABLED=false` is the kill switch. Spend figures are
+estimates from configured prices, not a billing cap; set a budget alert in Google Cloud too.
+Model comparisons: `docs/ai-eval-rubric.md`.
