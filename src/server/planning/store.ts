@@ -118,10 +118,20 @@ export function parsePlanningInputs(raw: unknown): PlanningInputs {
   };
 }
 
-function rpcError(error: { message: string }): never {
+/** A database failure in the planning store. `dbCode` is the Postgres/PostgREST code. */
+export class StoreError extends Error {
+  readonly dbCode: string | null;
+  constructor(message: string, dbCode: string | null) {
+    super(message);
+    this.name = "StoreError";
+    this.dbCode = dbCode;
+  }
+}
+
+function rpcError(error: { message: string; code?: string }): never {
   const code = (Object.keys(BEGIN_ERRORS) as (keyof typeof BEGIN_ERRORS)[]).find((k) => error.message.includes(k));
   if (code) throw new BeginRefused(code);
-  throw new Error(`Planning store error: ${error.message}`);
+  throw new StoreError(`Planning store error: ${error.message}`, error.code ?? null);
 }
 
 export const supabasePlanningStore: PlanningStore = {

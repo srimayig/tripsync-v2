@@ -1,0 +1,76 @@
+import "server-only";
+import type { AiErrorDetail } from "@/ai/provider";
+
+/**
+ * Structured, privacy-safe diagnostics for AI planning. One JSON line per
+ * event, keyed by a correlation id (per action) and, once reserved, the
+ * generation request id. Allowed fields are listed in `LogFields`: stage
+ * names, timings, counts, codes and sanitized provider error details. Never
+ * log prompts, model output, traveler answers, budgets, names or keys.
+ */
+
+export type PlanStage =
+  | "start"
+  | "authorize"
+  | "provider"
+  | "load_inputs"
+  | "readiness"
+  | "constraints"
+  | "reserve"
+  | "call"
+  | "pipeline"
+  | "validate"
+  | "save"
+  | "fail"
+  | "done";
+
+export type LogFields = {
+  outcome?: "ok" | "refused" | "blocked" | "needs_confirmation" | "error";
+  kind?: "recommendations" | "itinerary";
+  requestId?: string;
+  operation?: string;
+  code?: string;
+  dbCode?: string;
+  participants?: number;
+  blockers?: string[];
+  options?: number;
+  recommended?: number;
+  rejectedChecks?: string[];
+  invalidSourceRefs?: number;
+  sources?: number;
+  repaired?: boolean;
+  callLatencyMs?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  thinkingTokens?: number;
+  groundedRequests?: number;
+  estimatedMicros?: number;
+  succeeded?: boolean;
+  detail?: AiErrorDetail;
+};
+
+export type PlanLogger = {
+  readonly correlationId: string;
+  log(stage: PlanStage, fields?: LogFields): void;
+  error(stage: PlanStage, fields?: LogFields): void;
+};
+
+export function createPlanLogger(
+  kind: "recommendations" | "itinerary",
+  sink: Pick<Console, "info" | "error"> = console,
+): PlanLogger {
+  const correlationId = crypto.randomUUID();
+  const started = Date.now();
+  const line = (level: "info" | "error", stage: PlanStage, fields: LogFields = {}) =>
+    sink[level](
+      JSON.stringify({ scope: "ai.planning", level, correlationId, kind, stage, elapsedMs: Date.now() - started, ...fields }),
+    );
+  return {
+    correlationId,
+    log: (stage, fields) => line("info", stage, fields),
+    error: (stage, fields) => line("error", stage, fields),
+  };
+}
+
+/** A logger that discards everything (tests, evals). */
+export const silentLogger: PlanLogger = { correlationId: "silent", log: () => {}, error: () => {} };

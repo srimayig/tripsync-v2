@@ -5,7 +5,7 @@ import { buildGroupConstraints, toAiBrief } from "@/domain/planning/constraints"
 import { MockProvider, SOURCES } from "@/test/mock-provider";
 import { OPEN_TRIP, itinerary, option, participant } from "@/test/planning-fixtures";
 import { readAiConfig, type AiConfig } from "./config";
-import { GeminiProvider, classifyError } from "./gemini";
+import { GeminiProvider, classifyError, sanitizeProviderMessage } from "./gemini";
 import { annotate, extractSources, sourceList } from "./grounding";
 import { toProviderJsonSchema } from "./json-schema";
 import { plannedCalls, runItineraryPipeline, runRecommendationPipeline } from "./pipeline";
@@ -44,12 +44,39 @@ describe("AI configuration", () => {
 });
 
 describe("provider JSON schema", () => {
-  it("only uses keywords Gemini supports", () => {
+  const keysOf = (value: unknown) => {
     const keys = new Set<string>();
-    JSON.stringify([toProviderJsonSchema(aiRecommendations), toProviderJsonSchema(aiItinerary)], (k, v) => (keys.add(k), v));
+    JSON.stringify(value, (k, v) => (keys.add(k), v));
+    return keys;
+  };
+
+  it("only uses keywords Gemini supports", () => {
+    const keys = keysOf([toProviderJsonSchema(aiRecommendations), toProviderJsonSchema(aiItinerary)]);
     for (const bad of ["minLength", "maxLength", "pattern", "$schema", "const", "exclusiveMinimum", "default"]) {
       expect(keys.has(bad), bad).toBe(false);
     }
+  });
+
+  // Regression (2026-12-03): gemini-3.8-flash rejected both planning schemas
+  // with 400 "schema produces a constraint that has too many states for
+  // serving". Array limits, numeric bounds and string formats drive that.
+  it("sends only the shape: no array limits, numeric bounds or formats", () => {
+    const keys = keysOf([toProviderJsonSchema(aiRecommendations), toProviderJsonSchema(aiItinerary)]);
+    for (const heavy of ["minItems", "maxItems", "minimum", "maximum", "format", "prefixItems"]) {
+      expect(keys.has(heavy), heavy).toBe(false);
+    }
+    // Still a strict shape: types, required fields and enums survive.
+    const recs = JSON.stringify(toProviderJsonSchema(aiRecommendations));
+    expect(recs).toContain('"required"');
+    expect(recs).toContain('"enum":["drive","transit","fly"]');
+    expect(recs.length).toBeLessThan(3_500);
+  });
+
+  it("still enforces the stripped bounds when parsing responses", () => {
+    expect(aiRecommendations.safeParse({ options: Array(4).fill(option()), blockers: [], assumptions: [] }).success).toBe(false);
+    expect(aiItinerary.safeParse({ ...itinerary(), days: [{ ...itinerary().days[0], date: "March 6" }] }).success).toBe(false);
+    const ref = option({ sourceRefs: [99] });
+    expect(aiRecommendations.safeParse({ options: [ref], blockers: [], assumptions: [] }).success).toBe(false);
   });
 });
 
@@ -163,14 +190,16 @@ describe("Gemini adapter (mocked SDK)", () => {
     const cases: [unknown, string][] = [
       [new ApiError({ message: `quota for key ${KEY}`, status: 429 }), "quota"],
       [new ApiError({ message: "model not found", status: 404 }), "unavailable"],
+      [new ApiError({ message: `bad request for key=${KEY}`, status: 400 }), "rejected"],
       [new ApiError({ message: "bad", status: 503 }), "unavailable"],
       [new ApiError({ message: "denied", status: 403 }), "not_configured"],
       [new Error(`fetch failed ${KEY}`), "unavailable"],
     ];
     for (const [err, code] of cases) {
-      const e = classifyError(err);
+      const e = classifyError(err, undefined, KEY);
       expect(e.code).toBe(code);
       expect(e.message).not.toContain(KEY);
+      expect(JSON.stringify(e.detail)).not.toContain(KEY);
     }
     const controller = new AbortController();
     controller.abort(new DOMException("t", "TimeoutError"));
@@ -183,6 +212,40 @@ describe("Gemini adapter (mocked SDK)", () => {
       .research({ operation: "r", system: "s", prompt: "p", tool: "maps", maxOutputTokens: 10 })
       .catch((x) => x);
     expect(e.code).toBe("blocked");
+  });
+});
+
+describe("provider error diagnostics", () => {
+  it("keeps the provider's status and a sanitized message from a 400", () => {
+    const body = JSON.stringify({ error: { code: 400, status: "INVALID_ARGUMENT", message: `Invalid value at 'generation_config.response_json_schema' (key ${KEY})` } });
+    const e = classifyError(new ApiError({ message: `got status: 400 Bad Request. ${body}`, status: 400 }), undefined, KEY);
+    expect(e.code).toBe("rejected");
+    expect(e.detail).toMatchObject({ httpStatus: 400, providerStatus: "INVALID_ARGUMENT" });
+    expect(e.detail.providerMessage).toMatch(/^Invalid value at 'generation_config.response_json_schema'/);
+    expect(e.detail.providerMessage).not.toContain(KEY);
+  });
+
+  it("redacts key-like tokens and caps length", () => {
+    const out = sanitizeProviderMessage(`AIzaSyABCDEFGHIJKLMNOPQRSTUVWXYZ012345 ${"x".repeat(600)}`);
+    expect(out).not.toMatch(/AIza/);
+    expect(out.length).toBeLessThanOrEqual(401);
+  });
+
+  it("reports schema-mismatch paths without values", async () => {
+    const { client } = fakeClient(() => response(JSON.stringify({ options: [{ title: "SECRET-VALUE" }], blockers: [], assumptions: [] })));
+    const e = await new GeminiProvider(CONFIG, client)
+      .generateStructured({ operation: "t", system: "s", prompt: "p", schema: aiRecommendations, maxOutputTokens: 100 })
+      .catch((x) => x);
+    expect(e.detail.issues.length).toBeGreaterThan(0);
+    expect(e.detail.issues[0]).toMatch(/^options\.0\./);
+    expect(JSON.stringify(e.detail)).not.toContain("SECRET-VALUE");
+  });
+
+  it("tags the failing pipeline operation", async () => {
+    const gc = buildGroupConstraints(OPEN_TRIP, [participant()]);
+    const provider = new MockProvider().fail(new AiError("rejected", "x"));
+    const e = await runRecommendationPipeline({ provider, constraints: gc, record: async () => {} }).catch((x) => x);
+    expect(e.operation).toBe("recommendations.synthesis");
   });
 });
 

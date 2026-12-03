@@ -12,6 +12,24 @@ import { sourceList } from "./grounding";
 
 const MAX_RESEARCH_CHARS = 14_000;
 
+/**
+ * Size and format limits. The schema sent to the provider carries only the
+ * shape (bounds make it too complex to serve), so the limits are stated here
+ * and enforced afterwards by Zod; a response that breaks one is rejected.
+ * Keep in sync with src/domain/planning/ai-schemas.ts.
+ */
+const SHARED_LIMITS = `Output limits (a response that breaks any of these is discarded):
+- Dates are YYYY-MM-DD or null. amountUsd is a whole number from 0 to 20000, or null.
+- sourceRefs: at most 6 numbers per list, each a number from the <sources> list.
+- Keep text short: titles under 60 characters, one-line details under 200 characters.`;
+
+const RECOMMENDATION_LIMITS = `${SHARED_LIMITS}
+- options: at most 3. Each: whyItFits 1–4 items; experiences 1–6; costs 1–16 lines; needsAddressed at most 12; tradeoffs at most 4; unresolved at most 5; notIdealIf 1–3; nights 1–14; oneWayHoursMin/Max between 0 and 24; summary under 320 characters.
+- blockers: at most 4, each with 1–3 resolutions. assumptions: at most 6.`;
+
+const ITINERARY_LIMITS = `${SHARED_LIMITS}
+- days: at most 15, each with 1–10 items. durationMinutes 0–720 or null. costs: 1–24 lines. verificationNeeded: at most 8. overview and mealPlan under 400 characters.`;
+
 const fence = (tag: string, body: string) => `<${tag}>\n${body}\n</${tag}>`;
 const json = (value: unknown) => JSON.stringify(value, null, 1);
 
@@ -64,6 +82,8 @@ Always include lines for getting there (transport), lodging and food; add activi
 Use "dates" only when the brief has a window; otherwise set start and end to null and explain the assumption.
 "notIdealIf" must honestly say who or what this option doesn't suit.
 
+${RECOMMENDATION_LIMITS}
+
 ${fence("brief", json(brief))}
 
 ${fence("sources", sourceList(research.sources))}
@@ -101,6 +121,8 @@ Write a day-by-day itinerary for the chosen getaway below: exactly ${option.nigh
 - Lodging is a "stay" item on each night ("overnight" slot).
 - Costs follow the same allocation rules as before (per_person vs shared group totals; whole USD). Include transport, lodging, food and activities; don't list any cost twice.
 - List anything the group must check before booking in verificationNeeded (e.g. reservations, hours, accessibility details).
+
+${ITINERARY_LIMITS}
 
 ${fence("chosen_option", json({
     title: option.title,

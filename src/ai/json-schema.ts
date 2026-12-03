@@ -1,30 +1,31 @@
 import { z } from "zod";
 
 /**
- * Converts a Zod schema to the JSON Schema subset Gemini documents for
- * `responseJsonSchema`: $id/$defs/$ref/$anchor, type, format, title,
- * description, enum, items, prefixItems, minItems, maxItems, minimum,
- * maximum, anyOf, oneOf, properties, additionalProperties, required.
- * Other keywords (string lengths, patterns, $schema...) are dropped here and
- * still enforced afterwards, because every response is parsed with the
- * original Zod schema.
+ * Converts a Zod schema to the JSON Schema sent as Gemini's
+ * `responseJsonSchema`: the SHAPE only (types, properties, required fields,
+ * enums, nullability).
+ *
+ * Gemini compiles the schema into a decoding constraint and rejects it with
+ * 400 INVALID_ARGUMENT "The specified schema produces a constraint that has
+ * too many states for serving" when it carries array length limits
+ * (especially nested), numeric minimum/maximum bounds, or string formats.
+ * Our planning schemas hit that limit (confirmed against gemini-3.8-flash on
+ * 2026-12-03), so those keywords are deliberately NOT sent.
+ *
+ * Nothing is weakened: every response is parsed with the original Zod
+ * schema, which still enforces all lengths, counts, ranges, integer-ness and
+ * date formats. A response that breaks one is rejected as malformed.
  */
-const SUPPORTED = new Set([
+const SHAPE_KEYWORDS = new Set([
   "$id",
   "$defs",
   "$ref",
   "$anchor",
   "type",
-  "format",
   "title",
   "description",
   "enum",
   "items",
-  "prefixItems",
-  "minItems",
-  "maxItems",
-  "minimum",
-  "maximum",
   "anyOf",
   "oneOf",
   "properties",
@@ -37,7 +38,7 @@ function strip(node: unknown): unknown {
   if (node === null || typeof node !== "object") return node;
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(node)) {
-    if (!SUPPORTED.has(key)) continue;
+    if (!SHAPE_KEYWORDS.has(key)) continue;
     if (key === "properties" || key === "$defs") {
       out[key] = Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, strip(v)]));
     } else if (key === "const") {

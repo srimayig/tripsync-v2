@@ -60,7 +60,24 @@ export type AiErrorCode =
   | "unavailable"
   | "malformed"
   | "blocked"
+  | "rejected"
   | "cancelled";
+
+/**
+ * Safe facts about a failure, for server logs only (never shown to users).
+ * `providerMessage` is the provider's own error text with credentials
+ * redacted and length capped; it never contains our prompt or its output.
+ * `issues` are schema paths and codes only, never values.
+ */
+export type AiErrorDetail = {
+  httpStatus?: number;
+  providerStatus?: string;
+  providerMessage?: string;
+  finishReason?: string;
+  blockReason?: string;
+  issues?: string[];
+  errorName?: string;
+};
 
 /**
  * A provider failure with a safe, user-presentable category. `message` never
@@ -71,11 +88,15 @@ export type AiErrorCode =
 export class AiError extends Error {
   readonly code: AiErrorCode;
   readonly usage: Usage | null;
-  constructor(code: AiErrorCode, message: string, usage: Usage | null = null) {
+  readonly detail: AiErrorDetail;
+  /** The pipeline operation that failed, set by the pipeline. */
+  operation: string | null = null;
+  constructor(code: AiErrorCode, message: string, usage: Usage | null = null, detail: AiErrorDetail = {}) {
     super(message);
     this.name = "AiError";
     this.code = code;
     this.usage = usage;
+    this.detail = detail;
   }
 }
 
@@ -87,5 +108,6 @@ export const AI_ERROR_COPY: Record<AiErrorCode, string> = {
   unavailable: "The planner is temporarily unavailable. Try again in a few minutes.",
   malformed: "The planner returned something we couldn’t use, so nothing was saved. Try again.",
   blocked: "The planner couldn’t complete this request. Try adjusting the trip details.",
+  rejected: "The planner couldn’t process this request, so nothing was saved. This has been logged for the TripSync team.",
   cancelled: "The request was cancelled.",
 };

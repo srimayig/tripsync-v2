@@ -21,6 +21,20 @@ export type PlanActionState = {
   done?: boolean;
 };
 
+/**
+ * A failure stored on a generation request is rendered by the page itself
+ * (after refresh), so it isn't returned again; otherwise it would show twice.
+ * Failures that happen before a request exists (limits, permissions) are
+ * returned for the button to show.
+ */
+function failure(result: { message: string; recorded: boolean }): PlanActionState {
+  if (result.recorded) {
+    refresh();
+    return {};
+  }
+  return { error: result.message };
+}
+
 export async function exploreGetawaysAction(tripId: string, proceedWithPartial: boolean): Promise<PlanActionState> {
   if (!tripIdSchema.safeParse(tripId).success || typeof proceedWithPartial !== "boolean") {
     return { error: "That request wasn’t valid." };
@@ -36,8 +50,7 @@ export async function exploreGetawaysAction(tripId: string, proceedWithPartial: 
     case "blocked":
       return { blockers: result.blockers };
     case "error":
-      refresh();
-      return { error: result.message };
+      return failure(result);
   }
 }
 
@@ -70,7 +83,6 @@ export async function buildItineraryAction(tripId: string): Promise<PlanActionSt
     case "needs_confirmation":
       return { confirm: result.message };
     case "error":
-      refresh();
-      return { error: result.message };
+      return failure(result);
   }
 }

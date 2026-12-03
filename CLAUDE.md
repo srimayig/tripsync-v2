@@ -43,7 +43,9 @@ Flagship: **Trip HQ** with continuous group constraint reconciliation.
     grounded research call (Search/Maps) → separate structured-output call → domain validation.
     (Verified: the configured model does not search when grounding and a response schema are
     combined in one request.) Sources come only from grounding metadata; the model cites them by
-    number. Every call sets output/thinking bounds, a timeout, ≤2 attempts and
+    number. The provider schema is shape-only (`src/ai/json-schema.ts`): array limits, numeric
+    bounds and formats make Gemini reject it (400 "too many states"), so limits go in the prompt and
+    Zod enforces them. `gemini-3.8-flash` rejects thinking level MINIMAL. Every call sets output/thinking bounds, a timeout, ≤2 attempts and
     `automaticContinuation: false`. Errors map to safe `AiError` codes; never surface provider text.
   - `src/server/planning` — paid-AI orchestration. Order is fixed: authorize organizer → AI
     available → readiness (partial group needs explicit confirmation) → deterministic blockers

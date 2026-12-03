@@ -54,7 +54,10 @@ async function tracked<T extends { usage: Usage }>(
     await record(operation, result.usage, true);
     return result;
   } catch (error) {
-    if (error instanceof AiError && error.usage) await record(operation, error.usage, false);
+    if (error instanceof AiError) {
+      error.operation ??= operation;
+      if (error.usage) await record(operation, error.usage, false);
+    }
     throw error;
   }
 }
