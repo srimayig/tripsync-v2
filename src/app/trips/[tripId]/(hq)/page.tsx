@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { GroupSyncPanel } from "@/components/trip-hq/group-sync-panel";
 import { Alert } from "@/components/ui/form";
 import { Eyebrow } from "@/components/ui/primitives";
+import { groupReadiness } from "@/domain/planning/readiness";
 import { STAGES_IN_ORDER, STAGE_LABEL, deriveStage, nextActions } from "@/domain/trip/stage";
 import { cn } from "@/lib/cn";
 import { requireUser } from "@/server/auth";
@@ -49,6 +50,7 @@ async function Overview({
   // The member's own check-in prompt is shown by the Trip HQ layout on every tab.
   const [primary, ...secondary] = actions.filter((a) => a.id !== "start_checkin" && a.id !== "finish_checkin");
   const expected = Math.max(trip.expectedGroupSize ?? 0, roster.length);
+  const readiness = groupReadiness({ expected: trip.expectedGroupSize, joined: roster.length, submitted });
 
   return (
     <div className="flex flex-col gap-16">
@@ -123,9 +125,8 @@ async function Overview({
           </div>
           <p className="mt-3 text-sm text-ink-faint">
             {roster.length} joined
-            {trip.expectedGroupSize && trip.expectedGroupSize > roster.length
-              ? ` · ${trip.expectedGroupSize - roster.length} more expected`
-              : ""}
+            {readiness.incomplete > 0 ? ` · ${readiness.incomplete} still checking in` : ""}
+            {readiness.notJoined > 0 ? ` · ${readiness.notJoined} not joined yet` : ""}
           </p>
 
           <ol className="mt-8 flex flex-col gap-3" aria-label="Planning stages">

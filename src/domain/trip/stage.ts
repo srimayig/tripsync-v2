@@ -1,3 +1,5 @@
+import { groupReadiness } from "@/domain/planning/readiness";
+
 /**
  * Where a trip is in its planning lifecycle, derived from facts rather than
  * stored, so it can never drift out of sync with membership and check-ins.
@@ -15,8 +17,14 @@ export type StageInput = {
 
 export function deriveStage(input: StageInput): TripStage {
   if (input.status !== "gathering") return "planning";
-  if (input.memberCount < 2) return "inviting";
-  if (input.submittedCount < input.memberCount) return "checking_in";
+  const readiness = groupReadiness({
+    expected: input.expectedGroupSize,
+    joined: input.memberCount,
+    submitted: input.submittedCount,
+  });
+  // Still waiting on people to join: either nobody else yet, or fewer than expected.
+  if (input.memberCount < 2 || readiness.notJoined > 0) return "inviting";
+  if (readiness.incomplete > 0) return "checking_in";
   return "ready_to_plan";
 }
 
@@ -96,10 +104,22 @@ export function nextActions(args: {
   if (args.stage === "ready_to_plan") {
     actions.push({
       id: "plan",
-      title: "Everyone’s in. Getaway options are next.",
-      detail: "AI-generated options that fit the group arrive in the next release.",
-      href: `${base}/itinerary`,
+      title: args.isOrganizer ? "Everyone’s in. Explore getaways." : "Everyone’s in. Getaway options are next.",
+      detail: args.isOrganizer
+        ? "TripSync researches options and checks each against the group’s constraints."
+        : "The organizer explores options that fit the whole group.",
+      href: `${base}/getaways`,
       primary: actions.length === 0,
+    });
+  } else if (args.stage !== "planning" && args.isOrganizer && args.myCheckin === "submitted") {
+    // The organizer may plan with whoever has checked in, but only after an
+    // explicit confirmation on the Getaways page; never presented as "ready".
+    actions.push({
+      id: "plan",
+      title: "Plan with who’s checked in",
+      detail: "Optional. You’ll confirm first, and options may change as others check in.",
+      href: `${base}/getaways`,
+      primary: false,
     });
   }
 

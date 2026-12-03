@@ -154,8 +154,12 @@ export type NonNegotiableCandidate = { id: NonNegotiableId; label: string; locke
  */
 export function nonNegotiableCandidates(form: CheckInForm): NonNegotiableCandidate[] {
   const out: NonNegotiableCandidate[] = [];
-  if (form.budgetDollars !== null) {
-    out.push({ id: "budget", label: "Stay within my budget", locked: form.budgetIsHard === true });
+  // Budget semantics have one source of truth: the hard/soft answer. A hard
+  // limit is always protected; a soft budget is a target the plan may stretch
+  // (see SOFT_BUDGET_STRETCH in the planning domain), so it is never also
+  // offered as a non-negotiable.
+  if (form.budgetDollars !== null && form.budgetIsHard === true) {
+    out.push({ id: "budget", label: "Stay within my budget", locked: true });
   }
   if (form.dateFlexibility === "fixed" || form.dateFlexibility === "flexible") {
     out.push({ id: "dates", label: "My available dates", locked: false });
