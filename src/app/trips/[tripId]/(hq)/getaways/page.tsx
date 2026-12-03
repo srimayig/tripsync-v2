@@ -1,0 +1,266 @@
+import { ArrowRight, Clock, Compass, Home, Moon } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { BudgetFitPill, BlockersList, PerPerson, SourcesList, StaleNotice } from "@/components/planning/parts";
+import { ExploreButton, SelectOptionButton } from "@/components/planning/plan-actions";
+import { Alert } from "@/components/ui/form";
+import { Eyebrow, Pill } from "@/components/ui/primitives";
+import { STAY_TYPES, TRANSPORT_MODES, labelOf } from "@/domain/checkin/options";
+import { groupReadiness, participationSummary } from "@/domain/planning/readiness";
+import { requireUser } from "@/server/auth";
+import { failureMessage, planningAvailability } from "@/server/planning";
+import {
+  getGenerationStatus,
+  getLatestRecommendations,
+  getSelection,
+  type OptionView,
+} from "@/server/planning/queries";
+import { getRoster, getTripForMember } from "@/server/trips";
+
+export const metadata: Metadata = { title: "Getaways" };
+// Generating options can take a while; bounds the server actions on this page.
+export const maxDuration = 180;
+
+export default function GetawaysPage({ params }: PageProps<"/trips/[tripId]/getaways">) {
+  return (
+    <Suspense fallback={<div aria-busy="true" className="h-64 animate-pulse rounded-[1.5rem] bg-sand" />}>
+      <Getaways params={params} />
+    </Suspense>
+  );
+}
+
+async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, "params">) {
+  const { tripId } = await params;
+  const user = await requireUser(`/trips/${tripId}/getaways`);
+  const trip = await getTripForMember(tripId, user.id);
+  if (!trip) notFound();
+  const [roster, set, selection, generation] = await Promise.all([
+    getRoster(trip.id),
+    getLatestRecommendations(trip.id),
+    getSelection(trip.id),
+    getGenerationStatus(trip.id),
+  ]);
+  const readiness = groupReadiness({
+    expected: trip.expectedGroupSize,
+    joined: roster.length,
+    submitted: roster.filter((r) => r.checkin === "submitted").length,
+  });
+  const isOrganizer = trip.role === "organizer";
+  const availability = planningAvailability();
+  const last = generation.recommendations;
+  const running = last?.status === "running";
+  const lastFailed = last?.status === "failed" && (!set || Date.parse(last.createdAt) > Date.parse(set.createdAt));
+  const recommended = set?.options.filter((o) => o.verdict === "recommended") ?? [];
+  const rejected = set?.options.filter((o) => o.verdict === "rejected") ?? [];
+  const fixed = trip.destinationMode === "known";
+
+  return (
+    <div className="flex flex-col gap-12">
+      <section className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-2xl">
+          <Eyebrow>Getaway options</Eyebrow>
+          <h2 className="mt-3 font-display text-3xl font-medium tracking-tight sm:text-4xl">
+            {fixed ? `Ways to do ${trip.destination}` : "Where the group could go"}
+          </h2>
+          <p className="mt-3 text-ink-muted">
+            {participationSummary(readiness)} Options are researched with AI, then checked by TripSync against the
+            group’s dates, travel limits, needs and private budgets.
+          </p>
+        </div>
+        {isOrganizer && availability.available && readiness.canPlan && !running ? (
+          <ExploreButton
+            tripId={trip.id}
+            label={set ? "Refresh options" : "Explore group getaways"}
+            variant={set && set.staleReasons.length === 0 ? "secondary" : "primary"}
+          />
+        ) : null}
+      </section>
+
+      {!availability.available ? <Alert tone="info">{availability.message}</Alert> : null}
+      {running ? (
+        <Alert tone="info">Options are being researched right now. Refresh this page in a minute to see them.</Alert>
+      ) : null}
+      {lastFailed && !running ? <Alert>{failureMessage(last.errorCode)}</Alert> : null}
+      {!readiness.canPlan ? (
+        <Alert tone="info">Options can be explored once at least one traveler has finished their check-in.</Alert>
+      ) : null}
+      {!isOrganizer && !set ? (
+        <p className="text-ink-muted">The organizer will explore options once the group has checked in.</p>
+      ) : null}
+
+      {set ? (
+        <>
+          <StaleNotice reasons={set.staleReasons} what="options" />
+          {set.participation && !set.participation.everyoneIn ? (
+            <p className="text-sm text-ink-muted">
+              Based on {set.participantCount} checked-in {set.participantCount === 1 ? "traveler" : "travelers"}; not
+              everyone had checked in when these were generated.
+            </p>
+          ) : null}
+
+          {recommended.length > 0 ? (
+            <section aria-label="Recommended options" className="grid gap-6 lg:grid-cols-3">
+              {recommended.map((o) => (
+                <OptionCard
+                  key={o.id}
+                  tripId={trip.id}
+                  option={o}
+                  selected={selection?.optionId === o.id}
+                  canSelect={isOrganizer}
+                />
+              ))}
+            </section>
+          ) : (
+            <section className="rounded-[1.5rem] border border-line bg-white/40 p-8">
+              <h3 className="font-display text-2xl font-medium">No option fit every hard limit</h3>
+              <p className="mt-2 text-ink-muted">
+                TripSync won’t present a plan that breaks someone’s non-negotiables. Here’s what stood in the way.
+              </p>
+              <div className="mt-6">
+                {set.aiBlockers.length > 0 ? (
+                  <BlockersList blockers={set.aiBlockers} />
+                ) : (
+                  <p className="text-sm text-ink-muted">
+                    Every proposed option failed at least one check. See the details below.
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
+
+          {selection ? (
+            <p className="text-sm text-ink-muted">
+              The organizer chose <span className="font-medium text-ink">{selection.title}</span> to develop. This
+              isn’t a group decision yet.{" "}
+              <Link href={`/trips/${trip.id}/itinerary`} className="text-forest underline-offset-4 hover:underline">
+                See the itinerary
+              </Link>
+            </p>
+          ) : null}
+
+          {rejected.length > 0 ? (
+            <details className="rounded-2xl border border-line p-5">
+              <summary className="cursor-pointer text-sm font-medium">
+                {rejected.length} {rejected.length === 1 ? "idea was" : "ideas were"} set aside by TripSync’s checks
+              </summary>
+              <ul className="mt-4 flex flex-col gap-4">
+                {rejected.map((o) => (
+                  <li key={o.id} className="text-sm">
+                    <p className="font-medium text-ink">
+                      {o.title} · {o.destination}
+                    </p>
+                    <ul className="mt-1 list-disc pl-5 text-ink-muted">
+                      {o.checks
+                        .filter((c) => c.status === "violated")
+                        .map((c) => (
+                          <li key={c.id}>{c.detail}</li>
+                        ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+
+          {set.assumptions.length > 0 ? (
+            <section>
+              <h3 className="text-sm font-medium text-ink">Assumptions the planner made</h3>
+              <ul className="mt-2 list-disc pl-5 text-sm text-ink-muted">
+                {set.assumptions.map((a) => (
+                  <li key={a}>{a}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <section>
+            <h3 className="text-sm font-medium text-ink">Sources</h3>
+            <div className="mt-3">
+              <SourcesList sources={set.sources} queries={set.searchQueries} />
+            </div>
+          </section>
+        </>
+      ) : readiness.canPlan && isOrganizer && availability.available && !running ? (
+        <section className="rounded-[1.5rem] border border-dashed border-line p-8 text-ink-muted">
+          <Compass aria-hidden="true" className="size-6 text-forest" />
+          <p className="mt-3 max-w-xl">
+            When you explore, TripSync researches up to three distinct getaways, then checks each against the group’s
+            constraints before showing it. Nothing is generated until you press the button.
+          </p>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function OptionCard({
+  tripId,
+  option: o,
+  selected,
+  canSelect,
+}: {
+  tripId: string;
+  option: OptionView;
+  selected: boolean;
+  canSelect: boolean;
+}) {
+  const c = o.content;
+  return (
+    <article className="flex flex-col rounded-[1.5rem] border border-line bg-white/50 p-6 shadow-soft">
+      <div className="flex flex-wrap items-center gap-2">
+        <BudgetFitPill fit={o.budgetFit} />
+        {selected ? <Pill tone="ocean">Selected to develop</Pill> : null}
+      </div>
+      <p className="mt-5 text-sm text-ink-muted">
+        {o.destination} · {o.region}
+      </p>
+      <h3 className="mt-1 font-display text-2xl leading-snug font-medium">{o.title}</h3>
+      {c ? <p className="mt-3 text-sm leading-relaxed text-ink-muted">{c.summary}</p> : null}
+
+      <PerPerson cents={o.perPersonCents} completeness={o.costCompleteness} className="mt-6" />
+
+      {c ? (
+        <ul className="mt-5 flex flex-col gap-2 text-sm text-ink-muted">
+          <li className="flex items-center gap-2">
+            <Clock aria-hidden="true" className="size-4 text-forest" />
+            {labelOf(TRANSPORT_MODES, c.transport.mode)}, about {c.transport.oneWayHoursMin}–{c.transport.oneWayHoursMax} hrs
+            each way
+          </li>
+          <li className="flex items-center gap-2">
+            <Moon aria-hidden="true" className="size-4 text-forest" />
+            {c.nights} {c.nights === 1 ? "night" : "nights"}
+          </li>
+          <li className="flex items-center gap-2">
+            <Home aria-hidden="true" className="size-4 text-forest" />
+            {labelOf(STAY_TYPES, c.stay.type)}
+          </li>
+        </ul>
+      ) : null}
+
+      {c ? (
+        <div className="mt-5 text-sm">
+          <p className="font-medium text-ink">Why it fits</p>
+          <ul className="mt-1 list-disc pl-5 text-ink-muted">
+            {c.whyItFits.slice(0, 2).map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+          <p className="mt-3 font-medium text-ink">Not ideal if</p>
+          <p className="text-ink-muted">{c.notIdealIf[0]}</p>
+        </div>
+      ) : null}
+
+      <div className="mt-auto flex flex-wrap items-center gap-3 pt-6">
+        <Link
+          href={`/trips/${tripId}/getaways/${o.id}`}
+          className="inline-flex items-center gap-1 text-sm font-medium text-forest hover:underline"
+        >
+          Full details <ArrowRight aria-hidden="true" className="size-4" />
+        </Link>
+        {canSelect ? <SelectOptionButton tripId={tripId} optionId={o.id} selected={selected} /> : null}
+      </div>
+    </article>
+  );
+}
