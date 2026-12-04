@@ -43,29 +43,33 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
 async function LoginPanel({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
   const params = await searchParams;
   const next = safeNextPath(params.next);
-  const mode = params.mode === "signup" ? "signup" : "signin";
+  // Old sign-up links (?mode=signup) land here too: sign-ups are closed during the beta.
+  const signupRequested = params.mode === "signup";
 
   if (await getCurrentUser()) redirect(next);
 
   const context = next.startsWith("/invite/")
-    ? "You’ve been invited on a trip. Sign in or create an account to join."
+    ? "You’ve been invited on a trip. Sign in to join."
     : next.startsWith("/plan")
-      ? "Create an account to start planning."
+      ? "Sign in to start planning."
       : null;
 
   return (
     <>
-      <h1 className="font-display text-4xl font-medium tracking-tight">
-        {mode === "signup" ? "Create your account" : "Welcome back"}
-      </h1>
+      <h1 className="font-display text-4xl font-medium tracking-tight">Welcome back</h1>
       {context ? <p className="mt-3 leading-relaxed text-ink-muted">{context}</p> : null}
+      {signupRequested ? (
+        <div className="mt-6">
+          <Alert tone="info">New sign-ups are closed during the beta. If you already have an account, sign in below.</Alert>
+        </div>
+      ) : null}
       {params.error === "link" ? (
         <div className="mt-6">
           <Alert>That link has expired or was already used. Sign in to continue.</Alert>
         </div>
       ) : null}
       <div className="mt-8">
-        <AuthForm key={mode} mode={mode} next={next} />
+        <AuthForm next={next} />
       </div>
     </>
   );

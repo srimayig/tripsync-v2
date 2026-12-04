@@ -1,53 +1,23 @@
 "use client";
 
-import { LoaderCircle, MailCheck } from "lucide-react";
-import Link from "next/link";
+import { LoaderCircle } from "lucide-react";
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Alert, Field, TextInput } from "@/components/ui/form";
-import { signIn, signUp, type AuthState } from "./actions";
+import { signIn, type AuthState } from "./actions";
 
 const INITIAL: AuthState = { status: "idle" };
 
-export function AuthForm({ mode, next }: { mode: "signin" | "signup"; next: string }) {
-  const [state, action, pending] = useActionState(mode === "signup" ? signUp : signIn, INITIAL);
+/** Sign-in only: TripSync is a closed beta and accounts are created by the team. */
+export function AuthForm({ next }: { next: string }) {
+  const [state, action, pending] = useActionState(signIn, INITIAL);
   const errors = state.status === "error" ? state.fieldErrors ?? {} : {};
-  const switchHref = `/login?${new URLSearchParams({ mode: mode === "signup" ? "signin" : "signup", next })}`;
-
-  if (state.status === "check_email") {
-    return (
-      <div className="flex flex-col items-start gap-4">
-        <span className="grid size-12 place-items-center rounded-full bg-brand-soft text-brand">
-          <MailCheck aria-hidden="true" className="size-6" />
-        </span>
-        <h2 className="font-display text-2xl font-medium">Check your inbox</h2>
-        <p className="leading-relaxed text-ink-muted">
-          We sent a confirmation link to <strong className="text-ink">{state.email}</strong>. Open it on this device
-          and you’ll land right back where you were going.
-        </p>
-      </div>
-    );
-  }
 
   return (
     <form action={action} className="flex flex-col gap-5" noValidate>
       <input type="hidden" name="next" value={next} />
 
       {state.status === "error" ? <Alert>{state.message}</Alert> : null}
-
-      {mode === "signup" ? (
-        <Field id="name" label="Your name" hint="Shown to people on your trips." error={errors.name}>
-          <TextInput
-            id="name"
-            name="name"
-            autoComplete="given-name"
-            required
-            maxLength={80}
-            aria-invalid={!!errors.name}
-            aria-describedby={errors.name ? "name-error" : "name-hint"}
-          />
-        </Field>
-      ) : null}
 
       <Field id="email" label="Email" error={errors.email}>
         <TextInput
@@ -62,34 +32,26 @@ export function AuthForm({ mode, next }: { mode: "signin" | "signup"; next: stri
         />
       </Field>
 
-      <Field
-        id="password"
-        label="Password"
-        hint={mode === "signup" ? "At least 8 characters." : undefined}
-        error={errors.password}
-      >
+      <Field id="password" label="Password" error={errors.password}>
         <TextInput
           id="password"
           name="password"
           type="password"
-          autoComplete={mode === "signup" ? "new-password" : "current-password"}
+          autoComplete="current-password"
           required
-          minLength={mode === "signup" ? 8 : undefined}
           aria-invalid={!!errors.password}
-          aria-describedby={errors.password ? "password-error" : mode === "signup" ? "password-hint" : undefined}
+          aria-describedby={errors.password ? "password-error" : undefined}
         />
       </Field>
 
       <Button type="submit" size="lg" disabled={pending} className="mt-1 w-full">
         {pending ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : null}
-        {mode === "signup" ? "Create account" : "Sign in"}
+        Sign in
       </Button>
 
       <p className="text-center text-sm text-ink-muted">
-        {mode === "signup" ? "Already have an account?" : "New to TripSync?"}{" "}
-        <Link href={switchHref} className="font-medium text-brand underline underline-offset-4">
-          {mode === "signup" ? "Sign in" : "Create an account"}
-        </Link>
+        TripSync is in a closed beta. Accounts are set up by the TripSync team, so ask the person who invited you if
+        you need one.
       </p>
     </form>
   );

@@ -74,12 +74,13 @@ async function Invite({ params }: { params: PageProps<"/invite/[token]">["params
           <JoinButton token={token} />
         ) : (
           <div className="flex flex-col gap-3">
-            <ButtonLink href={`/login?${new URLSearchParams({ mode: "signup", next })}`} size="lg">
-              Create an account to join
+            <ButtonLink href={`/login?${new URLSearchParams({ next })}`} size="lg">
+              Sign in to join
             </ButtonLink>
-            <ButtonLink href={`/login?${new URLSearchParams({ next })}`} variant="secondary" size="lg">
-              I already have an account
-            </ButtonLink>
+            <p className="text-sm text-ink-muted">
+              TripSync is in a closed beta. If you don’t have an account yet, ask {preview.organizerName} to request
+              one from the TripSync team.
+            </p>
           </div>
         )}
       </div>

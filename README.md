@@ -27,6 +27,15 @@ pnpm dev                     # http://localhost:3000
 | `pnpm test`      | Domain unit tests + DB authorization tests (PGlite) |
 | `pnpm check`     | Lint + typecheck + tests + build   |
 | `pnpm ai:eval`   | **Live, billable** model comparison; does nothing unless `AI_EVAL_LIVE=1` |
+| `pnpm beta:add-user <email> "<Name>"` | **Admin only.** Creates a confirmed beta account and prints a one-time password (`--reset` gives an existing account a new one). Uses the secret key in `.env.local`; sends no email. |
+
+### Closed beta
+
+Public sign-up is off. The app only offers sign-in, and the hosted Supabase project has
+"Allow new users to sign up" turned off (Authentication → Sign In / Providers), which also blocks
+direct API sign-ups. `supabase/config.jsonc` mirrors this for local use (`enable_signup: false`);
+never `supabase config push`. Accounts are created by an administrator with `pnpm beta:add-user`;
+share the printed password privately. Invite links still work for anyone with an account.
 
 `GET /api/health` reports whether Supabase is configured and the AI state (`ready`, `disabled`,
 `not_configured`, `misconfigured`), never values and not whether the provider works.
