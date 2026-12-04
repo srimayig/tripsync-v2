@@ -148,16 +148,29 @@ export async function generateAlternatives(
 
     // Deterministic validation of every suggestion.
     const checked: { title: string; reason: string; change: unknown; evaluation: Evaluation }[] = [];
-    let setAside = 0;
+    // Diagnostics only: fixed codes, never amounts, names or suggestion text.
+    const setAsideReasons: string[] = [];
+    let costNeutral = 0;
     for (const alt of out.alternatives.slice(0, MAX_ALTERNATIVES)) {
       const change = changeFromAi(alt.operations, base);
       const result = change
         ? evaluateChange({ base, change, author: "ai", constraints: group.gc, notCheckedIn: group.notCheckedIn })
         : null;
-      if (!change || !result?.ok || result.evaluation.status === "conflict") {
-        setAside += 1;
+      if (!change || !result) {
+        setAsideReasons.push("invalid_operations");
         continue;
       }
+      if (!result.ok) {
+        setAsideReasons.push(result.error);
+        continue;
+      }
+      if (result.evaluation.status === "conflict") {
+        const codes = result.evaluation.conflicts.filter((c) => c.severity === "blocking").map((c) => c.code);
+        setAsideReasons.push([...new Set(codes)].sort().join("+") || "conflict");
+        continue;
+      }
+      const { before, after } = result.evaluation;
+      if (before.perPersonCents !== null && after.perPersonCents !== null && after.perPersonCents <= before.perPersonCents) costNeutral += 1;
       // Model text is redacted of private budget figures before it's stored.
       checked.push(
         redactDeep(
@@ -171,7 +184,8 @@ export async function generateAlternatives(
         ),
       );
     }
-    log.log("validate", { requestId, alternatives: out.alternatives.length, compatible: checked.length });
+    log.log("validate", { requestId, alternatives: out.alternatives.length, compatible: checked.length, costNeutral, setAsideReasons });
+    const setAside = setAsideReasons.length;
 
     const note = [
       checked.length === 0 && out.noneFoundReason ? redactDeep(out.noneFoundReason, privacy) : "",

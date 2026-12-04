@@ -34,6 +34,10 @@ export type LogFields = {
   /** Alternatives: how many were found and how many passed TripSync's checks. */
   alternatives?: number;
   compatible?: number;
+  /** Alternatives: of the compatible ones, how many cost no more per person than the current plan. */
+  costNeutral?: number;
+  /** Alternatives: one fixed reason code per suggestion set aside (change-error or blocking-conflict codes only). */
+  setAsideReasons?: string[];
   requestId?: string;
   operation?: string;
   code?: string;

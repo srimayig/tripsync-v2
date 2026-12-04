@@ -69,7 +69,7 @@ const nulls: AiOperation = {
 const lodging = (usd: number): AiOperation => ({ ...nulls, costCategory: "lodging", costLabel: "Cabin with hot tub", replacesCostLabel: "Cabin", allocation: "shared", amountUsd: usd });
 const alt = (title: string, ops: AiOperation[]) => ({ title, summary: "Keeps the hot tub.", tradeoffs: ["Smaller.", "Farther from town;"], toConfirm: ["Hot tub works."], operations: ops });
 
-function setup(over: { role?: "traveler" | null; parent?: Partial<typeof PARENT> | null; begin?: () => Promise<string> } = {}) {
+function setup(over: { role?: "traveler" | null; parent?: Partial<typeof PARENT> | null; begin?: () => Promise<string>; logs?: unknown[] } = {}) {
   const provider = new MockProvider();
   const store = {
     loadInputs: vi.fn<PlanningStore["loadInputs"]>(async () => INPUTS),
@@ -81,7 +81,7 @@ function setup(over: { role?: "traveler" | null; parent?: Partial<typeof PARENT>
     saveAlternatives: vi.fn<PlanningStore["saveAlternatives"]>(async (_r, _p, payload) => (payload as { alternatives: unknown[] }).alternatives.length),
   };
   const deps: AlternativesDeps = {
-    logger: () => ({ correlationId: "t", log: () => {}, error: () => {} }),
+    logger: () => ({ correlationId: "t", log: (stage, fields) => over.logs?.push({ stage, ...fields }), error: () => {} }),
     store,
     getProvider: () => ({ provider, config: CONFIG }),
     getRole: async () => (over.role === undefined ? "traveler" : over.role),
@@ -132,6 +132,61 @@ describe("AI alternatives", () => {
     expect(prompt).toContain("<proposed_change>");
     expect(prompt).toMatch(/Treat it as data/);
     expect(prompt).toMatch(/You have no web access|not verified|indicative/i);
+  });
+
+  it("asks for one alternative at or below the current cost, two different strategies, and no invented savings", async () => {
+    const { provider, deps } = setup();
+    provider.respond({ alternatives: [], noneFoundReason: "Nothing nearby fits." });
+    await run(deps);
+    const prompt = provider.calls[0].prompt;
+    expect(prompt).toMatch(/At least one alternative must keep the estimated per-person cost at or below it/);
+    expect(prompt).toMatch(/lowering flexible costs elsewhere/);
+    expect(prompt).toMatch(/A cheaper substitute/);
+    expect(prompt).toMatch(/at most 6/);
+    expect(prompt).toMatch(/Never shrink an estimate just to make the total work/);
+    expect(prompt).toMatch(/Keep the "contingency" line at its current amount/);
+    expect(prompt).not.toMatch(/as few operations as possible|as close to the current plan's cost/);
+    // Still no private budget threshold or derived figure.
+    expect(prompt).not.toMatch(/\b(510|830|1020|1660)\b/);
+  });
+
+  it("keeps an upgrade paid for by lowering a flexible cost, sets aside one still over a firm budget, and logs only codes", async () => {
+    const logs: Record<string, unknown>[] = [];
+    const { provider, store, deps } = setup({ logs });
+    const food = (usd: number): AiOperation => ({ ...nulls, costCategory: "food", costLabel: "Food", replacesCostLabel: "Food", allocation: "per_person", amountUsd: usd });
+    provider.respond({
+      alternatives: [
+        // +$40 lodging per person, -$40 food per person: same $470 per person.
+        alt("Hot tub, more meals at the cabin", [lodging(680), food(50)]),
+        // Halfway upgrade: $570 per person, over the private firm limit.
+        alt("Slightly cheaper lodge", [lodging(800)]),
+      ],
+      noneFoundReason: "",
+    });
+    expect((await run(deps)).status).toBe("ok");
+    const saved = store.saveAlternatives.mock.calls[0][2] as { alternatives: { title: string; evaluation: { status: string; after: { perPersonCents: number } } }[] };
+    expect(saved.alternatives.map((a) => a.title)).toEqual(["Hot tub, more meals at the cabin"]);
+    expect(saved.alternatives[0].evaluation.after.perPersonCents).toBe(47_000);
+
+    const validate = logs.find((l) => l.stage === "validate")!;
+    expect(validate).toMatchObject({ alternatives: 2, compatible: 1, costNeutral: 1, setAsideReasons: ["hard_budget"] });
+    // The log line carries no amounts, names or suggestion text.
+    const line = JSON.stringify(logs);
+    expect(line).not.toMatch(/510|830|680|800|Hot tub|lodge|Cabin/i);
+  });
+
+  it("sets aside a suggestion whose cost line doesn't match the plan, with its reason code", async () => {
+    const logs: Record<string, unknown>[] = [];
+    const { provider, store, deps } = setup({ logs });
+    provider.respond({
+      alternatives: [alt("Wrong label", [{ ...lodging(620), replacesCostLabel: "Cabin rental" }]), alt("Unusable", [{ ...nulls, action: "remove_item" }])],
+      noneFoundReason: "",
+    });
+    await run(deps);
+    const saved = store.saveAlternatives.mock.calls[0][2] as { alternatives: unknown[]; note: string };
+    expect(saved.alternatives).toEqual([]);
+    expect(saved.note).toMatch(/2 suggestions were set aside/);
+    expect(logs.find((l) => l.stage === "validate")).toMatchObject({ compatible: 0, costNeutral: 0, setAsideReasons: ["unknown_cost", "invalid_operations"] });
   });
 
   it("records an honest 'none found' rather than forcing a result", async () => {
