@@ -66,16 +66,16 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
     return (
       <div className="flex flex-col gap-6">
       {withheld.itinerary || withheld.recommendations ? (
-        <WithheldNotice what={withheld.itinerary ? "itinerary details" : "getaway options"} canRegenerate={isOrganizer} />
+        <WithheldNotice what={withheld.itinerary ? "itinerary" : "getaways"} canRegenerate={isOrganizer} />
       ) : null}
       <EmptyState
         icon={Map}
         title="Your itinerary starts from a getaway option"
-        body="Once the organizer explores getaway options and chooses one to develop, TripSync builds a day-by-day plan here and checks it against the group’s constraints."
+        body="Once the organizer chooses a getaway option, TripSync drafts a day-by-day plan here and checks it against the group’s budgets and needs."
         unlocks={[
           "Morning, afternoon and evening plans, paced for the group",
-          "Travel, stays and meals that work for everyone’s needs",
-          "Sources, and what still needs checking before booking",
+          "Travel, stays and meals planned around everyone’s needs",
+          "Estimated costs, and what to check yourself before booking",
         ]}
         action={{ href: `/trips/${trip.id}/getaways`, label: "See getaway options" }}
       />
@@ -123,7 +123,7 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
         </Alert>
       ) : null}
 
-      {withheld.itinerary && !itinerary ? <WithheldNotice what="itinerary details" canRegenerate={isOrganizer} /> : null}
+      {withheld.itinerary && !itinerary ? <WithheldNotice what="itinerary" canRegenerate={isOrganizer} /> : null}
 
       {itinerary ? (
         <>

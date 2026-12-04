@@ -26,7 +26,6 @@
   --color-midnight-soft: #1a2944;
   --color-ocean: #122544; /* map sea */
   --color-land: #2a3a58; /* map land not yet visited */
-  --color-flap: #0b1426; /* departure-board tiles */
   --color-brand: #6a4bc4; /* lavender: primary actions and links */
   --color-brand-deep: #45308f;
   --color-brand-soft: #ebe5f6;
@@ -145,14 +144,3 @@ body {
     100% 100%;
 }
 
-/* Split-flap character change on the departure board. */
-@keyframes flap {
-  0% {
-    transform: rotateX(90deg);
-    opacity: 0.2;
-  }
-  100% {
-    transform: rotateX(0);
-    opacity: 1;
-  }
-}

@@ -100,7 +100,7 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
         <p className="text-ink-muted">The organizer will explore options once the group has checked in.</p>
       ) : null}
 
-      {withheld.recommendations && !set ? <WithheldNotice what="getaway options" canRegenerate={isOrganizer} /> : null}
+      {withheld.recommendations && !set ? <WithheldNotice what="getaways" canRegenerate={isOrganizer} /> : null}
 
       {set ? (
         <>
@@ -214,7 +214,7 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
         <section className="rounded-card border border-dashed border-line p-8 text-ink-muted">
           <Compass aria-hidden="true" className="size-6 text-brand" />
           <p className="mt-3 max-w-xl">
-            When you explore, TripSync researches up to three distinct getaways, then checks each against the group’s
+            When you explore, TripSync suggests up to three distinct getaways, then checks each against the group’s
             constraints before showing it. Nothing is generated until you press the button.
           </p>
         </section>

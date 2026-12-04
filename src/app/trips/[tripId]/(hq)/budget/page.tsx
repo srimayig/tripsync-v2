@@ -40,11 +40,11 @@ async function Budget({ params }: Pick<PageProps<"/trips/[tripId]/budget">, "par
   if (!itinerary) {
     return (
       <div className="flex flex-col gap-6">
-      {withheld.itinerary ? <WithheldNotice what="itinerary costs" canRegenerate={trip.role === "organizer"} /> : null}
+      {withheld.itinerary ? <WithheldNotice what="itinerary" canRegenerate={trip.role === "organizer"} /> : null}
       <EmptyState
         icon={Receipt}
         title="No costs yet, and no guesses"
-        body="The budget fills in from the itinerary. Every line says how much it can be trusted: an indicative estimate, an estimate backed by a source, or unknown. Totals are added up by TripSync, not by AI."
+        body="The budget fills in from the itinerary. Every line is marked as an estimate or as unknown. Totals are added up by TripSync, not by AI."
         unlocks={[
           "All-in cost per person, broken down",
           "Shared costs split across the group",

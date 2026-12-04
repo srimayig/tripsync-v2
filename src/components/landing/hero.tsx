@@ -2,7 +2,6 @@ import { ArrowRight } from "lucide-react";
 import { HeaderOverHero } from "@/components/layout/header-frame";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/primitives";
-import { DepartureBoard } from "./departure-board";
 import { HeroVideo } from "./hero-video";
 
 /**
@@ -24,9 +23,12 @@ export function Hero() {
           <h1 className="font-cinema text-[3.6rem] leading-[0.92] tracking-[-0.01em] text-balance sm:text-8xl lg:text-[8.5rem]">
             Every trip, <em className="text-peach">in sync.</em>
           </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-pretty text-white/90 sm:text-xl">
-            Plan a getaway with friends. Everyone shares what they want, TripSync finds trips that work for the whole
-            group, and you decide together.
+          <p className="mt-6 max-w-xl text-xl leading-snug font-medium text-pretty text-white sm:text-2xl">
+            The AI travel concierge that gets the whole group to yes.
+          </p>
+          <p className="mt-3 max-w-xl text-base leading-relaxed text-pretty text-white/85 sm:text-lg">
+            Plan a getaway with friends. Everyone shares what they want, TripSync finds trips that fit, and you decide
+            together.
           </p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
             <ButtonLink href="/plan" size="lg" variant="inverse">
@@ -37,9 +39,6 @@ export function Hero() {
               See how it works
             </ButtonLink>
           </div>
-        </div>
-        <div className="absolute top-28 right-8 hidden lg:block xl:top-32">
-          <DepartureBoard />
         </div>
       </Container>
       <p className="absolute right-5 bottom-5 text-[0.7rem] text-white/60 sm:right-8 sm:bottom-8">

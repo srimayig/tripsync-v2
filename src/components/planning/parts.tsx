@@ -337,16 +337,22 @@ export function AiSuggestionsNotice({ what }: { what: string }) {
  * Shown when the latest plan was made with Google Search/Maps grounding,
  * whose terms don't allow showing it to the whole group.
  */
-export function WithheldNotice({ what, canRegenerate }: { what: string; canRegenerate: boolean }) {
+/**
+ * Shown on legacy trips whose stored output used Google grounding and so is
+ * withheld from the group (see research-mode.ts). Only the wording is simple;
+ * the output stays hidden until a new, shareable version is generated.
+ */
+export function WithheldNotice({ what, canRegenerate }: { what: "itinerary" | "getaways"; canRegenerate: boolean }) {
   return (
     <div role="status" className="flex gap-3 rounded-lg border border-line bg-mist/60 p-4 text-sm">
       <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ink-muted" />
       <div>
-        <p className="font-medium text-ink">Earlier {what} are no longer shown</p>
+        <p className="font-medium text-ink">
+          {what === "itinerary" ? "Your itinerary needs an update." : "Your getaway options need an update."}
+        </p>
         <p className="mt-1 text-ink-muted">
-          They were built from Google Search or Maps results, which can’t be shared across a group under Google’s terms.
-          The group’s check-ins and decisions are unaffected.
-          {canRegenerate ? " Generate them again to get a version the whole group can see." : " The organizer can generate a new version for the group."}
+          {canRegenerate ? "Generate a new plan to share with your group." : "The organizer can generate a new plan to share with the group."}{" "}
+          Everyone’s check-ins and decisions are still saved.
         </p>
       </div>
     </div>
