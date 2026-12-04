@@ -53,7 +53,7 @@ export function ChoiceCard({ type, name, checked, onChange, label, hint, icon: I
   return (
     <label
       className={cn(
-        "group relative flex cursor-pointer items-start gap-3 rounded-2xl border bg-paper p-4 transition-all duration-200 ease-out-soft",
+        "group relative flex cursor-pointer items-start gap-3 rounded-lg border bg-paper p-4 transition-all duration-200 ease-out-soft",
         "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
         checked
           ? "border-brand bg-brand-soft/60 shadow-soft"
@@ -99,7 +99,7 @@ export function ImageChoice({
   return (
     <label
       className={cn(
-        "group relative block aspect-[4/5] cursor-pointer overflow-hidden rounded-2xl transition-all duration-300 ease-out-soft sm:aspect-[3/4]",
+        "group relative block aspect-[4/5] cursor-pointer overflow-hidden rounded-lg transition-all duration-300 ease-out-soft sm:aspect-[3/4]",
         "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
         checked ? "ring-3 ring-brand ring-offset-2 ring-offset-canvas" : "motion-safe:hover:-translate-y-1",
       )}
@@ -162,7 +162,7 @@ export function Chip({
   return (
     <label
       className={cn(
-        "inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-all duration-200",
+        "inline-flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-all duration-200",
         "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
         checked
           ? "border-brand bg-brand text-canvas"
@@ -200,7 +200,7 @@ export function Segmented<T extends string | number>({
 }) {
   return (
     <div
-      className={cn("gap-1 rounded-2xl bg-mist p-1", fullWidth ? "grid w-full" : "inline-flex flex-wrap")}
+      className={cn("gap-1 rounded-lg bg-mist p-1", fullWidth ? "grid w-full" : "inline-flex flex-wrap")}
       style={fullWidth ? { gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` } : undefined}
     >
       {options.map((o) => (

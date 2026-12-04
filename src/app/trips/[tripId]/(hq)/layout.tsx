@@ -70,7 +70,7 @@ async function TripHeader({ params }: { params: LayoutProps<"/trips/[tripId]">["
     <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
       <div className="min-w-0">
         <p className="board text-sky">Trip HQ</p>
-        <h1 className="mt-2 font-display text-4xl leading-tight font-medium tracking-tight break-words sm:text-5xl">{trip.name}</h1>
+        <h1 className="mt-2 font-cinema text-5xl leading-[0.95] break-words sm:text-6xl">{trip.name}</h1>
       </div>
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-white/10 text-sm sm:grid-cols-4 lg:min-w-[34rem]">
         <div className="bg-midnight-soft px-4 py-3">

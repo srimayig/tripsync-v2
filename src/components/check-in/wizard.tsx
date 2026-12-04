@@ -322,7 +322,7 @@ function Review({
             <button
               type="button"
               onClick={() => onEdit(s.id)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-brand hover:bg-brand-soft"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-brand hover:bg-brand-soft"
             >
               <Pencil aria-hidden="true" className="size-3.5" />
               Edit<span className="sr-only"> {STEP_COPY[s.id].title(trip)}</span>
@@ -331,7 +331,7 @@ function Review({
         ))}
       </dl>
 
-      <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-mist/70 p-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand">
+      <label className="flex cursor-pointer items-start gap-3 rounded-lg bg-mist/70 p-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand">
         <input
           type="checkbox"
           checked={form.rememberPreferences}

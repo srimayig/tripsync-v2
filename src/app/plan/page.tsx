@@ -21,8 +21,7 @@ export default function PlanPage({ searchParams }: PageProps<"/plan">) {
           Let’s get the group somewhere good.
         </h1>
         <p className="mt-5 max-w-md text-lg leading-relaxed text-ink-muted">
-          Three quick questions to set up the trip. Then you check in, share one link, and TripSync starts lining up
-          everyone’s answers.
+          Three questions to set up the trip. Then you check in and share one link with your group.
         </p>
         <div className="relative mt-10 hidden aspect-[4/3] overflow-hidden rounded-card lg:block">
           <Image src={PHOTOS.oldTown.src} alt={PHOTOS.oldTown.alt} fill sizes="40vw" className="object-cover" />

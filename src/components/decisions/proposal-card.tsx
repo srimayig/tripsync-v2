@@ -97,7 +97,7 @@ export function ProposalCard({
       {live?.state === "invalid" ? <p className="mt-4 text-sm text-coral-ink">{live.message}</p> : null}
 
       {evaluation && (open || p.status === "suggested") ? (
-        <div className="mt-6 rounded-2xl border border-line bg-canvas/60 p-5">
+        <div className="mt-6 rounded-lg border border-line bg-canvas/60 p-5">
           <p className="board mb-4 font-semibold text-brand">
             Impact on the group {isLive ? "· checked just now" : "· when proposed"}
           </p>

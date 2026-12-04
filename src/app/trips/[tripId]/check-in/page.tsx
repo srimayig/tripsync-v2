@@ -49,7 +49,7 @@ function WizardSkeleton() {
       <div className="mt-12 h-10 w-3/4 animate-pulse rounded-xl bg-mist" />
       <div className="mt-8 grid gap-3 sm:grid-cols-2">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-20 animate-pulse rounded-2xl bg-mist/70" />
+          <div key={i} className="h-20 animate-pulse rounded-lg bg-mist/70" />
         ))}
       </div>
     </div>

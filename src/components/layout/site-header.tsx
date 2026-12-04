@@ -15,11 +15,15 @@ const PREVIEW_ITEMS: NavItem[] = [
 ];
 
 const PUBLIC_ITEMS: NavItem[] = [{ href: "/#how-it-works", label: "How it works" }, ...PREVIEW_ITEMS];
+const overHero = "group-data-[over=true]/header:text-white/85 group-data-[over=true]/header:hover:bg-white/10 group-data-[over=true]/header:hover:text-white";
 const MEMBER_ITEMS: NavItem[] = [{ href: "/trips", label: "My Trips" }, ...PREVIEW_ITEMS];
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/90 backdrop-blur-md">
+    <header
+      data-site-header=""
+      className="group/header sticky top-0 z-40 border-b border-line/70 bg-canvas/92 backdrop-blur-md transition-colors duration-300 data-[over=true]:border-transparent data-[over=true]:bg-transparent data-[over=true]:backdrop-blur-none"
+    >
       <Container className="relative flex h-16 items-center justify-between gap-4">
         <Logo />
         <Suspense fallback={<div className="h-10 w-40" aria-hidden="true" />}>
@@ -43,13 +47,13 @@ async function Navigation() {
         {user ? (
           <Link
             href="/account"
-            className="hidden items-center gap-2 rounded-md px-3 py-2 text-sm text-ink-muted transition-colors hover:bg-mist hover:text-ink sm:inline-flex"
+            className={`hidden items-center gap-2 rounded-md px-3 py-2 text-sm text-ink-muted transition-colors hover:bg-mist hover:text-ink sm:inline-flex ${overHero}`}
           >
             <UserRound aria-hidden="true" className="size-4" />
             Account
           </Link>
         ) : (
-          <Link href="/login" className="hidden rounded-md px-3 py-2 text-sm text-ink-muted transition-colors hover:bg-mist hover:text-ink sm:inline-flex">
+          <Link href="/login" className={`hidden rounded-md px-3 py-2 text-sm text-ink-muted transition-colors hover:bg-mist hover:text-ink sm:inline-flex ${overHero}`}>
             Sign in
           </Link>
         )}

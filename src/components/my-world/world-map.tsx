@@ -1,6 +1,6 @@
 "use client";
 
-import { geoNaturalEarth1, geoPath } from "d3-geo";
+import { geoGraticule10, geoNaturalEarth1, geoPath } from "d3-geo";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { Minus, Plus, RotateCcw, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -33,6 +33,9 @@ const projection = geoNaturalEarth1().fitExtent(
   { type: "FeatureCollection", features: COUNTRIES },
 );
 const pathOf = geoPath(projection);
+// A chart-like frame: the globe's outline and a faint 10° grid.
+const SPHERE = pathOf({ type: "Sphere" }) ?? "";
+const GRATICULE = pathOf(geoGraticule10()) ?? "";
 const SHAPES = COUNTRIES.map((f) => ({ id: f.id ?? "", name: f.properties?.name ?? "", d: pathOf(f) ?? "", feature: f }));
 
 type View = { k: number; x: number; y: number };
@@ -213,7 +216,7 @@ export function WorldMap({
   const labelAll = view.k >= 2.6;
 
   return (
-    <div className="relative overflow-hidden rounded-card bg-midnight">
+    <div className="relative overflow-hidden rounded-md bg-midnight">
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
@@ -234,6 +237,8 @@ export function WorldMap({
       >
         <rect width={W} height={H} className="fill-midnight" onClick={() => select(null)} />
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
+          <path d={SPHERE} className="pointer-events-none fill-ocean" />
+          <path d={GRATICULE} vectorEffect="non-scaling-stroke" className="pointer-events-none fill-none stroke-sky/15" strokeWidth={0.5} />
           {SHAPES.map((s) => {
             const status = visited.has(s.id as CountryId) ? "visited" : wishlist.has(s.id as CountryId) ? "wishlist" : null;
             return (
@@ -243,10 +248,10 @@ export function WorldMap({
                 vectorEffect="non-scaling-stroke"
                 onClick={() => (status ? select({ kind: "country", id: s.id as CountryId }) : select(null))}
                 className={cn(
-                  "stroke-midnight transition-colors duration-300",
+                  "stroke-ocean transition-colors duration-300",
                   status === "visited" && "cursor-pointer fill-brand hover:fill-lilac",
                   status === "wishlist" && "cursor-pointer fill-peach-deep/80 hover:fill-peach",
-                  !status && "fill-midnight-soft",
+                  !status && "fill-land",
                   selectedCountry === s.id && "stroke-white",
                 )}
                 strokeWidth={selectedCountry === s.id ? 1.5 : 0.5}

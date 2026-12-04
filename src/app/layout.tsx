@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Inter } from "next/font/google";
+import { Fraunces, Instrument_Serif, Inter } from "next/font/google";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import "./globals.css";
@@ -7,6 +7,13 @@ import "./globals.css";
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
+});
+
+const instrument = Instrument_Serif({
+  variable: "--font-instrument",
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
 });
 
 const fraunces = Fraunces({
@@ -18,23 +25,23 @@ const fraunces = Fraunces({
 
 export const metadata: Metadata = {
   title: {
-    default: "TripSync — Every trip, in sync.",
+    default: "TripSync · Every trip, in sync.",
     template: "%s · TripSync",
   },
   description:
-    "The AI travel concierge that gets the whole group to yes. Everyone checks in privately; TripSync reconciles budgets, dates and must-haves, and the group votes and approves together.",
+    "Plan a getaway with friends. Everyone checks in privately, TripSync finds trips that work for the whole group, and you decide together.",
   metadataBase: process.env.NEXT_PUBLIC_SITE_URL
     ? new URL(process.env.NEXT_PUBLIC_SITE_URL)
     : undefined,
 };
 
 export const viewport: Viewport = {
-  themeColor: "#11132d",
+  themeColor: "#0e1a30",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${fraunces.variable} h-full`}>
+    <html lang="en" className={`${inter.variable} ${fraunces.variable} ${instrument.variable} h-full`}>
       <body className="flex min-h-full flex-col">
         <a
           href="#main"

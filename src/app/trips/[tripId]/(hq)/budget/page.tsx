@@ -44,7 +44,7 @@ async function Budget({ params }: Pick<PageProps<"/trips/[tripId]/budget">, "par
       <EmptyState
         icon={Receipt}
         title="No costs yet, and no guesses"
-        body="The budget fills in from the itinerary. Every line says how much it can be trusted: an indicative estimate, an estimate backed by a source, or unknown. Totals are calculated by code, never by AI."
+        body="The budget fills in from the itinerary. Every line says how much it can be trusted: an indicative estimate, an estimate backed by a source, or unknown. Totals are added up by TripSync, not by AI."
         unlocks={[
           "All-in cost per person, broken down",
           "Shared costs split across the group",
@@ -95,7 +95,7 @@ async function Budget({ params }: Pick<PageProps<"/trips/[tripId]/budget">, "par
       <section aria-label="By category" className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {/* Same whole-dollar figures as the rows below, so cards, rows and total agree. */}
         {costTable(itinerary.costs, itinerary.participantCount).byCategory.map((c) => (
-          <div key={c.category} className="rounded-2xl border border-line p-4">
+          <div key={c.category} className="rounded-lg border border-line p-4">
             <p className="text-xs text-ink-faint">{COST_CATEGORY_LABEL[c.category]}</p>
             <p className="mt-1 font-medium">
               {c.unknown && c.perPersonDollars === 0 ? "Unknown" : formatUsd(c.perPersonDollars * 100)}
@@ -136,7 +136,7 @@ async function Budget({ params }: Pick<PageProps<"/trips/[tripId]/budget">, "par
                     <td className="py-2 pr-4 text-right tabular-nums">{c.before === null ? "Not priced" : formatUsd(c.before * 100)}</td>
                     <td className="py-2 pr-4 text-right tabular-nums">{c.after === null ? "Not priced" : formatUsd(c.after * 100)}</td>
                     <td className="py-2 text-right tabular-nums">
-                      {formatChange(c.change)}
+                      {c.change === null ? "Unknown" : formatChange(c.change)}
                       {c.uncertain ? <span className="block text-xs text-coral-ink">includes unknown costs</span> : null}
                     </td>
                   </tr>

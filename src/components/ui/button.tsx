@@ -2,17 +2,19 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "secondary" | "ghost" | "inverse";
+type Variant = "primary" | "secondary" | "ghost" | "inverse" | "glass";
 type Size = "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-all duration-300 ease-out-soft disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap transition-all duration-300 ease-out-soft disabled:pointer-events-none disabled:opacity-50";
 
 const variants: Record<Variant, string> = {
   primary: "bg-brand text-white shadow-soft hover:bg-brand-deep hover:shadow-lift motion-safe:hover:-translate-y-0.5",
   secondary: "border border-line bg-paper text-ink hover:border-brand/40 hover:text-brand-deep",
   ghost: "text-ink hover:bg-mist",
   inverse: "bg-white text-midnight shadow-soft hover:bg-peach motion-safe:hover:-translate-y-0.5",
+  /** Outline on footage or navy. */
+  glass: "border border-white/40 text-white hover:border-white hover:bg-white/10",
 };
 
 const sizes: Record<Size, string> = {

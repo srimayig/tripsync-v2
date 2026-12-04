@@ -165,7 +165,7 @@ function Findings({ findings }: { findings: Finding[] }) {
         const kind = KIND[f.kind];
         const Icon = kind.icon;
         return (
-          <li key={`${f.topic}-${i}`} className={cn("flex gap-4 rounded-2xl border p-4", kind.className)}>
+          <li key={`${f.topic}-${i}`} className={cn("flex gap-4 rounded-lg border p-4", kind.className)}>
             <Icon aria-hidden="true" className={cn("mt-0.5 size-5 shrink-0", kind.iconClass)} />
             <div>
               <p className="board font-semibold text-ink-muted">{kind.label}</p>

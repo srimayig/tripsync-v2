@@ -1,39 +1,28 @@
-import { Info } from "lucide-react";
 import type { Metadata } from "next";
 import { MyWorld } from "@/components/my-world/my-world";
-import { Container } from "@/components/ui/primitives";
+import { Container, SampleLabel } from "@/components/ui/primitives";
 
 export const metadata: Metadata = {
   title: "My World (preview)",
-  description: "An interactive preview of TripSync's travel passport, map and memories, with a sample traveler.",
+  description: "A preview of TripSync's travel map, passport and photo albums, with a sample traveler.",
 };
 
 export default function MyWorldPage() {
   return (
-    <>
-      <section className="border-b border-line bg-paper">
-        <Container className="py-14 md:py-20">
-          <p className="board text-brand">My World · Remember</p>
-          <h1 className="mt-4 max-w-3xl font-display text-5xl leading-[1.02] font-medium tracking-tight text-balance sm:text-6xl">
-            Everywhere you&rsquo;ve been, <em className="font-normal text-brand italic">together.</em>
-          </h1>
-          <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink-muted">
-            A digital passport, a map of your trips and the albums that go with them, so the trip doesn&rsquo;t end when
-            you get home.
+    <Container className="pt-8 pb-20 md:pt-10 md:pb-28">
+      <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <h1 className="font-cinema text-5xl leading-none sm:text-6xl">
+          My <em className="text-brand">World</em>
+        </h1>
+        <div role="note" className="flex max-w-xl items-start gap-2.5 text-sm text-ink-muted">
+          <SampleLabel className="mt-0.5 shrink-0">Preview</SampleLabel>
+          <p>
+            A sample traveler, not your travel history. Trips, companions and memories are made up, photos are from
+            Unsplash, and wishlist changes stay in this browser.
           </p>
-          <div role="note" className="mt-8 flex max-w-2xl items-start gap-3 rounded-lg border border-peach-deep/60 bg-peach/40 px-4 py-3 text-sm">
-            <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <p>
-              <span className="font-semibold">Interactive preview with a sample traveler.</span> These trips, companions
-              and memories are fictional, not your travel history, and the photos are from Unsplash. Wishlist changes
-              stay in this browser.
-            </p>
-          </div>
-        </Container>
-      </section>
-      <Container className="py-14 md:py-20">
-        <MyWorld />
-      </Container>
-    </>
+        </div>
+      </div>
+      <MyWorld />
+    </Container>
   );
 }

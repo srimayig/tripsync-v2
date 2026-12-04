@@ -75,7 +75,7 @@ export function PlanApprovalPanel({
         })}
       </ul>
 
-      <div className="mt-5 rounded-2xl border border-line bg-canvas/60 p-4">
+      <div className="mt-5 rounded-lg border border-line bg-canvas/60 p-4">
         <p className="board font-semibold text-brand">TripSync’s check, just now</p>
         {assessment ? (
           <div className="mt-3 flex flex-col gap-3 text-sm">

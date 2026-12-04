@@ -23,10 +23,10 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-midnight/80 via-transparent" aria-hidden="true" />
         <div className="absolute right-10 bottom-10 left-10 text-white">
-          <p className="font-display text-4xl leading-tight">
-            Every trip, <em className="text-peach italic">in sync.</em>
+          <p className="font-cinema text-6xl leading-none">
+            Every trip, <em className="text-peach">in sync.</em>
           </p>
-          <p className="mt-2 text-white/80">The AI travel concierge that gets the whole group to yes.</p>
+          <p className="mt-3 text-white/85">Plan a getaway with friends and decide together.</p>
         </div>
       </div>
       <div className="flex items-center justify-center px-5 py-12 sm:px-8">
@@ -50,7 +50,7 @@ async function LoginPanel({ searchParams }: { searchParams: PageProps<"/login">[
   const context = next.startsWith("/invite/")
     ? "You’ve been invited on a trip. Sign in or create an account to join."
     : next.startsWith("/plan")
-      ? "Create an account to start planning. It takes ten seconds."
+      ? "Create an account to start planning."
       : null;
 
   return (

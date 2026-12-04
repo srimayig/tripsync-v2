@@ -145,8 +145,13 @@ Budget privacy, its mitigations and the inference risks that remain: [`docs/budg
 
 ## Brand and previews (Milestone 5)
 
-**Every trip, in sync.** The AI travel concierge that gets the whole group to yes. Pillars: know every
-traveller; vote, book, go; always a plan B. Tokens and rationale: `src/app/globals.css`.
+**Every trip, in sync.** Plan a getaway with friends: everyone checks in, TripSync finds trips that work
+for the whole group, and you decide together. Tokens and rationale: `src/app/globals.css`.
+
+The design pass after Milestone 5 ("Window Seat") added a full-bleed hero with a silent travel montage
+(poster fallback, pause control, reduced-motion aware), a decorative split-flap board labeled "Not
+flight info", an editorial Community layout, and a passport-booklet and scrapbook My World. Credits
+for local media are on `/credits`.
 
 - **Real:** landing, sign-in, My Trips dashboard (check-ins and proposals awaiting you come from real
   data), Account, trip creation, check-in, and every Trip HQ tab.
@@ -157,5 +162,8 @@ traveller; vote, book, go; always a plan B. Tokens and rationale: `src/app/globa
   destination. Nothing is created until the user submits.
 - **Map:** `d3-geo` + `topojson-client` + `world-atlas` (all ISC; shapes from Natural Earth, public
   domain). Bundled with the page, so there is no map service, API key or network call.
-- **Photos:** Unsplash (Unsplash License) via `images.unsplash.com`; each id was checked by eye, and alt
+- **Video:** `public/video`, five Pexels clips (Pexels License) cut into a 19-second silent loop, 720p
+  for phones and 1080p otherwise. Credited in `src/content/credits.ts`.
+- **Photos:** Unsplash (Unsplash License) via `images.unsplash.com`, plus two Wikimedia Commons photos
+  (CC BY / CC BY-SA, credited on the page and on `/credits`); each id was checked by eye, and alt
   text describes only what is visible. Sample photos are never presented as users' own.

@@ -269,7 +269,7 @@ export function BudgetStep({ form, update, errors }: StepProps) {
   const [custom, setCustom] = useState(!isPreset && form.budgetDollars !== null);
   return (
     <div className="flex flex-col gap-10">
-      <div className="flex items-start gap-3 rounded-2xl bg-amber-soft/70 p-4 text-sm leading-relaxed">
+      <div className="flex items-start gap-3 rounded-lg bg-amber-soft/70 p-4 text-sm leading-relaxed">
         <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-coral-ink" />
         <p>
           <strong className="font-semibold">Private to you.</strong> The group never sees your number. TripSync only
@@ -540,7 +540,7 @@ export function StayStep({ form, update, errors }: StepProps) {
 export function NeedsStep({ form, update }: StepProps) {
   return (
     <div className="flex flex-col gap-10">
-      <div className="flex items-start gap-3 rounded-2xl bg-sky-soft/70 p-4 text-sm leading-relaxed text-ink">
+      <div className="flex items-start gap-3 rounded-lg bg-sky-soft/70 p-4 text-sm leading-relaxed text-ink">
         <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-sky-ink" />
         <p>
           The group only sees anonymous totals, like “1 vegan.” Never who it is. These are always treated as

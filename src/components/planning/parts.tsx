@@ -274,7 +274,7 @@ export function BlockersList({ blockers }: { blockers: Pick<Blocker, "title" | "
   return (
     <ul className="flex flex-col gap-4">
       {blockers.map((b, i) => (
-        <li key={i} className="rounded-2xl border border-coral/30 bg-coral-soft/40 p-5">
+        <li key={i} className="rounded-lg border border-coral/30 bg-coral-soft/40 p-5">
           <p className="flex items-center gap-2 font-medium text-ink">
             <XCircle aria-hidden="true" className="size-4 text-coral" /> {b.title}
           </p>
@@ -298,7 +298,7 @@ export function BlockersList({ blockers }: { blockers: Pick<Blocker, "title" | "
 export function StaleNotice({ reasons, what }: { reasons: string[]; what: string }) {
   if (reasons.length === 0) return null;
   return (
-    <div role="status" className="flex gap-3 rounded-2xl border border-amber/40 bg-amber-soft/60 p-4 text-sm">
+    <div role="status" className="flex gap-3 rounded-lg border border-amber/40 bg-amber-soft/60 p-4 text-sm">
       <CircleDashed aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ink" />
       <div>
         <p className="font-medium text-ink">These {what} may be out of date</p>
@@ -319,7 +319,7 @@ export function StaleNotice({ reasons, what }: { reasons: string[]; what: string
  */
 export function AiSuggestionsNotice({ what }: { what: string }) {
   return (
-    <div role="note" className="flex gap-3 rounded-2xl border border-line bg-paper p-4 text-sm">
+    <div role="note" className="flex gap-3 rounded-lg border border-line bg-paper p-4 text-sm">
       <Sparkles aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-sky-ink" />
       <div>
         <p className="font-medium text-ink">AI-generated suggestions, not researched</p>
@@ -339,7 +339,7 @@ export function AiSuggestionsNotice({ what }: { what: string }) {
  */
 export function WithheldNotice({ what, canRegenerate }: { what: string; canRegenerate: boolean }) {
   return (
-    <div role="status" className="flex gap-3 rounded-2xl border border-line bg-mist/60 p-4 text-sm">
+    <div role="status" className="flex gap-3 rounded-lg border border-line bg-mist/60 p-4 text-sm">
       <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ink-muted" />
       <div>
         <p className="font-medium text-ink">Earlier {what} are no longer shown</p>

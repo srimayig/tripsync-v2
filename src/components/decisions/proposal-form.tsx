@@ -175,7 +175,7 @@ export function ProposalForm({
         <legend className="text-sm font-medium text-ink">What kind of change?</legend>
         <div className="mt-3 flex flex-wrap gap-2">
           {(Object.keys(MODE_LABEL) as FormMode[]).map((m) => (
-            <label key={m} className={`cursor-pointer rounded-full border px-4 py-2 text-sm ${mode === m ? "border-brand bg-brand text-canvas" : "border-line text-ink"}`}>
+            <label key={m} className={`cursor-pointer rounded-lg border px-4 py-2 text-sm ${mode === m ? "border-brand bg-brand text-canvas" : "border-line text-ink"}`}>
               <input type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} className="sr-only" />
               {MODE_LABEL[m]}
             </label>

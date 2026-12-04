@@ -66,18 +66,16 @@ async function Overview({
       {/* Up next */}
       <section aria-labelledby="next-heading" className="grid gap-10 lg:grid-cols-[1.3fr_1fr]">
         <div>
-          <Eyebrow>Up next</Eyebrow>
-          <h2 id="next-heading" className="sr-only">
+          <h2 id="next-heading" className="board text-ink-faint">
             Up next
           </h2>
           {primary ? (
             <Link
               href={primary.href}
-              className="group mt-4 flex items-center justify-between gap-6 rounded-card bg-brand p-6 text-white shadow-soft transition-all duration-300 hover:bg-brand-deep hover:shadow-lift sm:p-8"
+              className="group mt-3 flex items-center justify-between gap-6 rounded-card bg-brand p-6 text-white shadow-soft transition-all duration-300 hover:bg-brand-deep hover:shadow-lift sm:p-8"
             >
               <span>
-                <span className="board block text-white/70">Next step</span>
-                <span className="mt-2 block font-display text-2xl font-medium sm:text-3xl">{primary.title}</span>
+                <span className="block font-display text-2xl font-medium sm:text-3xl">{primary.title}</span>
                 <span className="mt-2 block text-white/80">{primary.detail}</span>
               </span>
               <ArrowRight

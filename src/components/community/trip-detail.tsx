@@ -135,7 +135,7 @@ function Detail({ trip, onClose, saved, onToggleSave }: { trip: CommunityTrip; o
       <div className="sticky bottom-0 flex flex-col gap-2 border-t border-line bg-paper px-5 py-4 sm:flex-row sm:items-center sm:px-7">
         <Link
           href={`/plan?from=${encodeURIComponent(trip.id)}`}
-          className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm font-medium text-white hover:bg-brand-deep"
+          className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-medium text-white hover:bg-brand-deep"
         >
           Make it yours <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
@@ -143,7 +143,7 @@ function Detail({ trip, onClose, saved, onToggleSave }: { trip: CommunityTrip; o
           type="button"
           onClick={onToggleSave}
           aria-pressed={saved}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-line px-5 text-sm font-medium hover:border-brand/40"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line px-5 text-sm font-medium hover:border-brand/40"
         >
           {saved ? <BookmarkCheck aria-hidden="true" className="size-4 text-brand" /> : <Bookmark aria-hidden="true" className="size-4" />}
           {saved ? "Saved" : "Save idea"}

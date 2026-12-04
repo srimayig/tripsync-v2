@@ -26,13 +26,10 @@ export default function TripsPage() {
   return (
     <>
       <section className="border-b border-line bg-paper">
-        <Container className="flex flex-col justify-between gap-6 py-12 sm:flex-row sm:items-end md:py-16">
-          <div>
-            <p className="board text-brand">My Trips</p>
-            <h1 className="mt-3 font-display text-5xl font-medium tracking-tight sm:text-6xl">
-              Where to <em className="font-normal text-brand italic">next?</em>
-            </h1>
-          </div>
+        <Container className="flex flex-col justify-between gap-6 py-10 sm:flex-row sm:items-end md:py-14">
+          <h1 className="font-cinema text-6xl leading-none sm:text-7xl">
+            Your <em className="text-brand">trips</em>
+          </h1>
           <ButtonLink href="/plan" size="lg">
             <Plus aria-hidden="true" className="size-4" />
             Plan a trip
@@ -102,7 +99,7 @@ async function Dashboard() {
     <div className="space-y-14">
       {attention.length > 0 ? (
         <section aria-labelledby="attention-heading">
-          <h2 id="attention-heading" className="board text-ink-faint">
+          <h2 id="attention-heading" className="font-display text-2xl font-medium">
             Needs you
           </h2>
           <ul className="mt-4 grid gap-3 md:grid-cols-2">
@@ -111,7 +108,7 @@ async function Dashboard() {
               return (
                 <li key={a.key}>
                   <Link href={a.href} className="group flex items-center gap-4 rounded-lg border border-brand/25 bg-brand-soft/50 p-4 transition-colors hover:border-brand/50 hover:bg-brand-soft">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-md bg-brand text-white">
                       <Icon aria-hidden="true" className="size-5" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -128,8 +125,8 @@ async function Dashboard() {
       ) : null}
 
       <section aria-labelledby="active-heading">
-        <h2 id="active-heading" className="board text-ink-faint">
-          {active.length > 0 ? `Your trips · ${active.length}` : "Your trips"}
+        <h2 id="active-heading" className="font-display text-2xl font-medium">
+          Upcoming {active.length > 0 ? <span className="text-ink-faint">· {active.length}</span> : null}
         </h2>
         {active.length > 0 ? (
           <ul className="mt-4 grid gap-5 lg:grid-cols-2">
@@ -146,8 +143,8 @@ async function Dashboard() {
 
       {past.length > 0 ? (
         <section aria-labelledby="past-heading">
-          <h2 id="past-heading" className="board text-ink-faint">
-            Previous trips
+          <h2 id="past-heading" className="font-display text-2xl font-medium">
+            Past trips
           </h2>
           <ul className="mt-4 grid gap-5 lg:grid-cols-2">
             {past.map((t) => (
@@ -218,15 +215,13 @@ function Inspiration() {
     <section aria-labelledby="inspo-heading" className="mt-20">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="board flex items-center gap-2 text-brand">
-            Inspiration <SampleLabel>Sample ideas</SampleLabel>
-          </p>
+          <SampleLabel>Sample ideas</SampleLabel>
           <h2 id="inspo-heading" className="mt-2 font-display text-3xl font-medium tracking-tight">
-            Weekend escapes to steal
+            Weekend ideas
           </h2>
         </div>
         <Link href="/community" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:text-brand-deep">
-          Explore the Community preview <ArrowRight aria-hidden="true" className="size-4" />
+          More in Community <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
       </div>
       <ul className="mt-6 grid gap-5 sm:grid-cols-3">
@@ -238,7 +233,7 @@ function Inspiration() {
               </div>
               <p className="mt-3 font-display text-xl font-medium group-hover:text-brand-deep">{t.title}</p>
               <p className="text-sm text-ink-muted">
-                {t.destination} · {t.nights} {t.nights === 1 ? "night" : "nights"} · Plan it with friends
+                {t.destination} · {t.nights} {t.nights === 1 ? "night" : "nights"}
               </p>
             </Link>
           </li>

@@ -113,7 +113,7 @@ export function InvitePanel({
               type="button"
               onClick={() => run(() => resetInviteAction(tripId))}
               disabled={pending}
-              className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-canvas/80 underline-offset-4 hover:text-canvas hover:underline disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-canvas/80 underline-offset-4 hover:text-canvas hover:underline disabled:opacity-50"
             >
               {pending ? (
                 <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />

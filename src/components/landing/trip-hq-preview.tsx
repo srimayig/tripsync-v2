@@ -4,7 +4,7 @@ import { Container } from "@/components/ui/primitives";
 const TABS = ["Overview", "Getaways", "Itinerary", "Budget", "Decisions", "Tasks"];
 
 const SYNC = [
-  { label: "Dates", detail: "Fri–Sun works for all 5", state: "ok" },
+  { label: "Dates", detail: "Fri to Sun works for all 5", state: "ok" },
   { label: "Vibe", detail: "Outdoors and food are shared favorites", state: "ok" },
   { label: "Budget", detail: "Fits every budget (estimated)", state: "ok" },
   { label: "Lodging", detail: "Split on cabin vs. camping", state: "warn" },
@@ -18,18 +18,17 @@ export function TripHqPreview() {
         <div>
           <p className="board text-sky">Trip HQ</p>
           <h2 className="mt-4 font-display text-4xl leading-tight font-medium tracking-tight text-balance sm:text-5xl">
-            One place your whole group <em className="font-normal text-peach italic">actually checks.</em>
+            One page for the whole trip.
           </h2>
           <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/75">
-            Trip HQ shows who&rsquo;s checked in, where the group agrees, what needs a decision and what to book next.
-            Every change is checked against everyone before it touches the shared plan.
+            See who&rsquo;s checked in, where the group agrees, what still needs a decision and who&rsquo;s booking what.
           </p>
           <dl className="mt-10 grid max-w-lg grid-cols-2 gap-x-8 gap-y-6">
             {[
-              ["Group Sync", "Agreement and conflicts at a glance"],
+              ["Group Sync", "Where you agree and where you don't"],
               ["Getaways", "Options that fit, with tradeoffs"],
-              ["Decisions", "Votes, proposals and approvals"],
-              ["Bookings & Tasks", "Who books what, clearly labeled"],
+              ["Decisions", "Votes, changes and approvals"],
+              ["Bookings & Tasks", "Who's booking what"],
             ].map(([t, d]) => (
               <div key={t} className="border-t border-white/15 pt-3">
                 <dt className="font-medium">{t}</dt>
@@ -40,7 +39,7 @@ export function TripHqPreview() {
         </div>
 
         <figure>
-          <div className="overflow-hidden rounded-card bg-canvas text-ink shadow-lift">
+          <div className="overflow-hidden rounded-md bg-canvas text-ink shadow-[0_40px_80px_-30px_rgb(0_0_0/0.6)]">
             <div className="flex items-center gap-1.5 border-b border-line bg-paper px-4 py-3" aria-hidden="true">
               <span className="size-2.5 rounded-full bg-coral/70" />
               <span className="size-2.5 rounded-full bg-amber/70" />
@@ -92,7 +91,7 @@ export function TripHqPreview() {
             </div>
           </div>
           <figcaption className="mt-4 text-center text-sm text-white/55">
-            Illustrative preview of Trip HQ. Trip, names and figures are examples, not real prices.
+            Illustration of Trip HQ. The trip and figures are examples, not real prices.
           </figcaption>
         </figure>
       </Container>

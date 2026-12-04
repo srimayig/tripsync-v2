@@ -34,7 +34,7 @@ export function AlternativesButton({ tripId, proposalId, conflict }: { tripId: s
     <div className="flex flex-col gap-3">
       <p className="text-sm font-medium text-ink">{conflict ? "Plan B" : "Explore other options"}</p>
       {goal ? (
-        <div className="rounded-2xl border border-amber/40 bg-amber-soft/60 p-4 text-sm">
+        <div className="rounded-lg border border-amber/40 bg-amber-soft/60 p-4 text-sm">
           <p className="font-medium text-ink">{goal.label}?</p>
           <p className="mt-1 text-ink-muted">
             TripSync’s AI suggests up to two alternatives (one request, counted toward today’s planning limit). Each is

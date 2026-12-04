@@ -27,11 +27,11 @@ export function NavLinks({ items }: { items: NavItem[] }) {
               aria-current={active ? "page" : undefined}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm transition-colors",
-                active ? "font-medium text-ink" : "text-ink-muted hover:bg-mist hover:text-ink",
+                active ? "font-medium text-ink group-data-[over=true]/header:text-white" : "text-ink-muted hover:bg-mist hover:text-ink group-data-[over=true]/header:text-white/85 group-data-[over=true]/header:hover:bg-white/10 group-data-[over=true]/header:hover:text-white",
               )}
             >
               {item.label}
-              {item.badge ? <span className="board rounded-sm bg-peach px-1 py-px text-[0.55rem] text-ink">{item.badge}</span> : null}
+              {item.badge ? <span className="board text-[0.55rem] text-ink-faint group-data-[over=true]/header:text-white/60">{item.badge}</span> : null}
               {active ? <span className="sr-only">(current)</span> : null}
             </Link>
           </li>
@@ -68,7 +68,7 @@ export function MobileMenu({ items, footer }: { items: NavItem[]; footer?: React
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex size-10 items-center justify-center rounded-md text-ink hover:bg-mist"
+        className="inline-flex size-10 items-center justify-center rounded-md text-ink hover:bg-mist group-data-[over=true]/header:text-white group-data-[over=true]/header:hover:bg-white/10"
       >
         {open ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
         <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>

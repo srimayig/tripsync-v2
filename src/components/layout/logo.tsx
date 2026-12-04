@@ -19,8 +19,14 @@ export function BrandMark({ className }: { className?: string }) {
 
 export function Wordmark({ className, inverse = false }: { className?: string; inverse?: boolean }) {
   return (
-    <span className={cn("font-display text-xl font-semibold tracking-tight", inverse ? "text-white" : "text-ink", className)}>
-      Trip<em className={cn("font-medium italic", inverse ? "text-lilac" : "text-brand")}>Sync</em>
+    <span
+      className={cn(
+        "font-display text-xl font-semibold tracking-tight",
+        inverse ? "text-white" : "text-ink group-data-[over=true]/header:text-white",
+        className,
+      )}
+    >
+      Trip<em className={cn("font-medium italic", inverse ? "text-lilac" : "text-brand group-data-[over=true]/header:text-peach")}>Sync</em>
     </span>
   );
 }

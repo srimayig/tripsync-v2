@@ -84,10 +84,15 @@ Flagship: **Trip HQ** with continuous group constraint reconciliation.
 - Secrets (service-role key, AI keys) are server-only: never `NEXT_PUBLIC_`, import
   `server-only` in modules that use them. Authorize on the server even with RLS.
 - Design tokens live in `src/app/globals.css` (`@theme`). Use them, not raw hex. Brand "Every trip,
-  in sync.": aviation-inspired midnight navy, lavender brand, sky blue and warm peach on a
-  lavender-white canvas; semantic status tokens (success/amber/coral). Fraunces display (italic
-  sparingly) + Inter body; the `board` utility is the departure-board label. Sample content always
-  carries `SampleLabel`. Photos come only from the eye-verified `LIBRARY` in `src/content/photos.ts`.
+  in sync." ("Window Seat"): warm ivory paper, deep navy, sky blue and sunrise peach, with lavender
+  as the action accent; semantic status tokens (success/amber/coral). Instrument Serif (`font-cinema`)
+  for large headlines only, Fraunces (`font-display`) for section headings, Inter for the interface;
+  the `board` utility is the departure-board label. Buttons are `rounded-lg`, not pills. Sample
+  content always carries `SampleLabel`. Photos come only from the eye-verified `LIBRARY` in
+  `src/content/photos.ts` or the credited local files in `src/content/credits.ts` (hero video, Pexels;
+  two Wikimedia Commons photos), all listed on `/credits`.
+- Copy: plain, specific and short. No em dashes in user-facing text, no marketing buzzwords, no
+  unmeasured claims; keep privacy, sample and estimate disclosures intact.
   Respect reduced motion; keep navigation minimal.
 - Don't add dependencies or infrastructure without a clear need.
 

@@ -22,7 +22,7 @@ export function EmptyState({
   return (
     <div className="grid gap-10 rounded-card border border-line bg-white/40 p-8 sm:p-12 lg:grid-cols-[1.2fr_1fr]">
       <div>
-        <span className="grid size-12 place-items-center rounded-2xl bg-brand-soft text-brand">
+        <span className="grid size-12 place-items-center rounded-lg bg-brand-soft text-brand">
           <Icon aria-hidden="true" className="size-6" />
         </span>
         <h2 className="mt-5 font-display text-3xl font-medium tracking-tight text-balance">{title}</h2>

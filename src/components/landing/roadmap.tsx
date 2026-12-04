@@ -8,9 +8,9 @@ import { cn } from "@/lib/cn";
 type Status = "available" | "preview" | "later";
 
 const STATUS: Record<Status, { label: string; className: string }> = {
-  available: { label: "Available now", className: "bg-success-soft text-success" },
-  preview: { label: "Interactive preview", className: "bg-peach text-ink" },
-  later: { label: "Coming later", className: "bg-mist text-ink-muted" },
+  available: { label: "Available now", className: "text-success" },
+  preview: { label: "Preview with sample content", className: "text-amber-ink" },
+  later: { label: "Coming later", className: "text-ink-faint" },
 };
 
 /** The ecosystem, with an honest status for each stage. */
@@ -18,7 +18,7 @@ const STAGES: { stage: string; title: string; body: string; status: Status; href
   {
     stage: "Discover",
     title: "Community Hub",
-    body: "Trip ideas from fellow travelers and campus communities.",
+    body: "Trip ideas from other travelers and your campus.",
     status: "preview",
     href: "/community",
     photo: "tokyoAlley",
@@ -26,7 +26,7 @@ const STAGES: { stage: string; title: string; body: string; status: Status; href
   {
     stage: "Plan",
     title: "Trip HQ",
-    body: "Check-ins, Group Sync, getaways, itinerary, budget, decisions and tasks.",
+    body: "Check-ins, getaways, itinerary, budget, decisions and bookings.",
     status: "available",
     href: "/plan",
     photo: "friendsPlanning",
@@ -34,14 +34,14 @@ const STAGES: { stage: string; title: string; body: string; status: Status; href
   {
     stage: "Travel",
     title: "On-trip concierge",
-    body: "Heads-ups and plan B suggestions while you're away.",
+    body: "Help with changes while you're away.",
     status: "later",
     photo: "goldenGateDay",
   },
   {
     stage: "Remember",
     title: "My World",
-    body: "A travel passport, map and albums of everywhere you've been together.",
+    body: "A map, passport and photo albums of where you've been.",
     status: "preview",
     href: "/my-world",
     photo: "kyotoStreet",
@@ -53,21 +53,20 @@ export function Roadmap() {
     <section id="ecosystem" className="scroll-mt-20 border-t border-line">
       <Container className="py-20 md:py-28">
         <div className="max-w-2xl">
-          <p className="board text-brand">Discover · Plan · Travel · Remember</p>
-          <h2 className="mt-4 font-display text-4xl leading-tight font-medium tracking-tight text-balance sm:text-5xl">
-            Your trips, start to <em className="font-normal text-brand italic">story.</em>
+          <h2 className="font-display text-4xl leading-tight font-medium tracking-tight text-balance sm:text-5xl">
+            Before, during and after the trip
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-ink-muted">
-            Planning is live today. Explore where TripSync is headed in the interactive previews, built with sample content.
+            Planning works today. Community and My World are previews you can try, filled with sample content.
           </p>
         </div>
 
-        <ol className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="mt-14 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
           {STAGES.map((s, i) => {
             const photo = LIBRARY[s.photo];
             const body = (
               <>
-                <div className="relative aspect-[4/3] overflow-hidden">
+                <div className={cn("relative overflow-hidden rounded-md", i % 2 === 0 ? "aspect-[3/4]" : "aspect-[4/5] lg:mt-10")}>
                   <Image
                     src={photo.src}
                     alt=""
@@ -76,7 +75,7 @@ export function Roadmap() {
                     className={cn("object-cover transition-transform duration-700 ease-out-soft", s.href && "motion-safe:group-hover:scale-105", s.status === "later" && "grayscale-[60%]")}
                   />
                 </div>
-                <div className="flex flex-1 flex-col p-5">
+                <div className="flex flex-1 flex-col pt-4">
                   <p className="board text-ink-faint">
                     {String(i + 1).padStart(2, "0")} · {s.stage}
                   </p>
@@ -85,12 +84,12 @@ export function Roadmap() {
                     {s.href ? <ArrowUpRight aria-hidden="true" className="size-5 text-brand opacity-0 transition-opacity group-hover:opacity-100" /> : null}
                   </h3>
                   <p className="mt-2 flex-1 text-sm leading-relaxed text-ink-muted">{s.body}</p>
-                  <span className={cn("board mt-4 self-start rounded-sm px-1.5 py-0.5", STATUS[s.status].className)}>{STATUS[s.status].label}</span>
+                  <span className={cn("board mt-3", STATUS[s.status].className)}>{STATUS[s.status].label}</span>
                 </div>
               </>
             );
             return (
-              <li key={s.stage} className="overflow-hidden rounded-card border border-line bg-paper">
+              <li key={s.stage}>
                 {s.href ? (
                   <Link href={s.href} className="group flex h-full flex-col">
                     {body}

@@ -144,8 +144,7 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
                 No feasible option was found within the current constraints
               </h3>
               <p className="mt-2 text-ink-muted">
-                TripSync won’t present a plan that breaks someone’s non-negotiables. This search didn’t find one that
-                fits them all; here’s what stood in the way, based on estimates.
+                TripSync won’t present a plan that breaks someone’s non-negotiables. This search didn’t find one that fits them all. Here’s what stood in the way, based on estimates.
               </p>
               <div className="mt-6">
                 {set.aiBlockers.length > 0 ? (
@@ -170,7 +169,7 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
           ) : null}
 
           {rejected.length > 0 ? (
-            <details className="rounded-2xl border border-line p-5">
+            <details className="rounded-lg border border-line p-5">
               <summary className="cursor-pointer text-sm font-medium">
                 {rejected.length} {rejected.length === 1 ? "idea was" : "ideas were"} set aside by TripSync’s checks
               </summary>

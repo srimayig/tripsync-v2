@@ -49,11 +49,10 @@ export function SiteFooter() {
       </Container>
       <Container className="flex flex-col gap-2 border-t border-white/10 py-6 text-xs text-white/50 sm:flex-row sm:justify-between">
         <p>
-          Photography from{" "}
-          <a href="https://unsplash.com" className="underline decoration-white/30 underline-offset-4 hover:text-white">
-            Unsplash
-          </a>{" "}
-          (Unsplash License). Map data from Natural Earth.
+          Footage from Pexels, photos from Unsplash and Wikimedia Commons, map data from Natural Earth.{" "}
+          <a href="/credits" className="underline decoration-white/30 underline-offset-4 hover:text-white">
+            Credits
+          </a>
         </p>
         <p>Prices shown in TripSync are estimates unless marked otherwise.</p>
       </Container>

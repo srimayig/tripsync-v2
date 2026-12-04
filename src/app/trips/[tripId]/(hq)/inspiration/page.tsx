@@ -71,8 +71,7 @@ async function Inspiration({ params }: Pick<PageProps<"/trips/[tripId]/inspirati
         <Eyebrow>Inspiration</Eyebrow>
         <h2 className="mt-3 font-display text-3xl font-medium tracking-tight sm:text-4xl">Things we’d love to do</h2>
         <p className="mt-3 text-ink-muted">
-          Drop in the TikToks, Reels, videos and links you’ve been saving. Mark what you’re into, choose ideas to inform
-          the AI’s getaway suggestions, or propose adding one to the itinerary.
+          Drop in the TikToks, Reels, videos and links you’ve been saving. Mark what you’re into, pick ideas to use when getaways are suggested, or propose adding one to the itinerary.
         </p>
       </section>
 

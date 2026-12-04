@@ -22,7 +22,7 @@ export function CheckinBanner({ prompt }: { prompt: CheckinPrompt }) {
       </div>
       <Link
         href={prompt.href}
-        className="group inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-canvas px-6 py-3 font-medium text-brand-deep transition-colors hover:bg-white"
+        className="group inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-canvas px-6 py-3 font-medium text-brand-deep transition-colors hover:bg-white"
       >
         {prompt.cta}
         <ArrowRight

@@ -63,7 +63,7 @@ async function Decisions({ params }: Pick<PageProps<"/trips/[tripId]/decisions">
       <EmptyState
         icon={Vote}
         title="Nothing to decide yet"
-        body="Start with a group vote on getaway options. Once there’s an itinerary, anyone can propose a change; it shows up here with its cost impact and any constraints it would break."
+        body="Start with a group vote on getaway options. Once there’s an itinerary, anyone can propose a change. It shows up here with its cost impact and any constraints it would break."
         unlocks={[
           "A group vote on where to go",
           "Proposals that never change the plan until everyone approves",

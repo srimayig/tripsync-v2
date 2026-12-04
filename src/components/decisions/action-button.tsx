@@ -39,7 +39,7 @@ export function ActionButton({
   return (
     <div className="flex flex-col gap-2">
       {asking ? (
-        <div className="rounded-2xl border border-amber/40 bg-amber-soft/60 p-4 text-sm">
+        <div className="rounded-lg border border-amber/40 bg-amber-soft/60 p-4 text-sm">
           <p className="font-medium text-ink">{confirm?.title}</p>
           <p className="mt-1 text-ink-muted">{confirm?.body}</p>
           <div className="mt-3 flex flex-wrap gap-2">
