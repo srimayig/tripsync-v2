@@ -5,8 +5,10 @@ import { z } from "zod";
 import { parseInspirationLink } from "@/domain/inspiration/links";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireUser } from "@/server/auth";
-import { TASK_STATUSES, taskInput } from "@/server/tasks";
-import { tripIdSchema } from "@/server/trips";
+import { pendingSuggestions, suggestTasks } from "@/domain/planning/task-suggestions";
+import { getLatestItinerary } from "@/server/planning/queries";
+import { TASK_STATUSES, getTasks, taskInput } from "@/server/tasks";
+import { getTripForMember, tripIdSchema } from "@/server/trips";
 
 /**
  * Bookings & Tasks. Members record what they've done themselves; TripSync
@@ -89,6 +91,37 @@ export async function removeTaskAction(tripId: string, taskId: string): Promise<
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.from("trip_tasks").delete().eq("id", taskId).eq("trip_id", tripId).select("id");
   if (error || !data?.length) return { error: "Only the person who added it or the organizer can remove this." };
+  refresh();
+  return { done: true };
+}
+
+/**
+ * Adds tasks suggested from the latest itinerary. The suggestions are
+ * recomputed here from stored data (never taken from the client), matched by
+ * key, and skipped if a task with the same title already exists. Each new
+ * task starts as "to do" and unconfirmed.
+ */
+export async function addSuggestedTasksAction(tripId: string, keys: string[]): Promise<TaskState> {
+  const parsedKeys = z.array(z.string().min(1).max(80)).min(1).max(40).safeParse(keys);
+  if (!tripIdSchema.safeParse(tripId).success || !parsedKeys.success) return { error: "That request wasn’t valid." };
+  const user = await requireUser(`/trips/${tripId}/tasks`);
+  if (!(await getTripForMember(tripId, user.id))) return { error: "That request wasn’t valid." };
+  const [itinerary, tasks] = await Promise.all([getLatestItinerary(tripId), getTasks(tripId)]);
+  if (!itinerary || tasks === null) return { error: "There’s no itinerary to suggest tasks from yet." };
+  const wanted = new Set(parsedKeys.data);
+  const rows = pendingSuggestions(suggestTasks(itinerary), tasks.map((t) => t.title))
+    .filter((s) => wanted.has(s.key))
+    .map((s) => ({ trip_id: tripId, created_by: user.id, category: s.category, title: s.title, note: s.note }));
+  if (rows.length === 0) {
+    refresh();
+    return { done: true };
+  }
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.from("trip_tasks").insert(rows);
+  if (error) {
+    console.error("suggested task insert failed", error.code);
+    return { error: "Couldn’t add the tasks. Try again." };
+  }
   refresh();
   return { done: true };
 }

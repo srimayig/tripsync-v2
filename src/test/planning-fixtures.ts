@@ -69,8 +69,10 @@ export function itinerary(overrides: Partial<AiItinerary> = {}): AiItinerary {
     kind,
     title,
     details: "",
+    startTime: null,
     durationMinutes,
     optional: false,
+    bookAhead: false,
     sourceRefs: [1],
   });
   return {
@@ -81,9 +83,36 @@ export function itinerary(overrides: Partial<AiItinerary> = {}): AiItinerary {
       { day: 2, date: "2027-03-07", theme: "Explore", items: [item("activity", "morning", "Eagle Lake hike"), item("meal", "afternoon", "Picnic", 60), item("activity", "afternoon", "Emerald Bay"), item("stay", "overnight", "Cabin", 0)] },
       { day: 3, date: "2027-03-08", theme: "Home", items: [item("activity", "morning", "Beach walk", 60), item("travel", "travel", "Drive home", 210)] },
     ],
+    stay: {
+      recommended: {
+        name: "3-bedroom cabin near the lake",
+        type: "rental",
+        area: "South Lake Tahoe, near Camp Richardson",
+        sleeping: "Three bedrooms: two queens and a bunk room",
+        amenities: ["Kitchen", "Parking for two cars"],
+        convenience: "10 minutes from the trailheads",
+        nightlyUsd: 300,
+        totalUsd: 600,
+        tradeoff: "",
+      },
+      why: "Room for everyone and a kitchen keeps food costs down.",
+      checkIn: "Usually from 4 PM; confirm with the host",
+      checkOut: "Usually by 10 AM",
+      alternatives: [
+        { name: "Motel two rooms", type: "hotel", area: "Stateline", sleeping: "Two rooms, two queens each", amenities: ["Parking"], convenience: "Walk to casinos and food", nightlyUsd: 260, totalUsd: 520, tradeoff: "Cheaper, but no shared space or kitchen" },
+      ],
+    },
+    transport: {
+      there: { mode: "drive", route: "I-80 to US-50", departureWindow: "Leave 8 to 9 AM to miss traffic", durationHours: 3.5 },
+      back: { mode: "drive", route: "US-50 to I-80", departureWindow: "Leave by 2 PM", durationHours: 3.5 },
+      local: ["Drive between trailheads; carpool in one car where possible"],
+      parking: "Free parking at the cabin; trailhead lots fill by 10 AM",
+      alternatives: [],
+    },
     costs: option().costs,
     mealPlan: "Cook breakfasts at the cabin; one dinner out.",
     needsAddressed: [],
+    preparation: ["Pack layers and snow chains just in case"],
     verificationNeeded: [],
     ...overrides,
   };

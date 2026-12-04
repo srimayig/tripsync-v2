@@ -9,6 +9,7 @@ import { RESOLUTION_KEYS, redactDeep } from "@/domain/planning/privacy";
 import { isShareable, researchModeOf, type ResearchMode } from "@/domain/planning/research-mode";
 import type { Check } from "@/domain/planning/validate";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { storedLogistics, type StoredLogistics } from "@/domain/planning/logistics";
 
 /**
  * Read models for Trip HQ planning screens. Every query runs as the signed-in
@@ -296,6 +297,7 @@ export type ItineraryView = {
   needsAddressed: { need: string; how: string; sourceRefs: number[] }[];
   verificationNeeded: string[];
   days: { day: number; date: string | null; theme: string }[];
+  logistics: StoredLogistics | null;
   repaired: boolean;
   checks: Check[];
   perPersonCents: number | null;
@@ -316,6 +318,8 @@ const overviewSchema = z.object({
     .default([]),
   verificationNeeded: z.array(z.string()),
   days: z.array(z.object({ day: z.number().int(), date: z.string().nullable(), theme: z.string() })),
+  /** Absent on itineraries made before stay and travel sections existed. */
+  logistics: storedLogistics.nullable().catch(null).default(null),
   repaired: z.boolean(),
 });
 

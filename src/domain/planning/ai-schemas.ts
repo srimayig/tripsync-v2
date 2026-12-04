@@ -80,16 +80,78 @@ export type AiRecommendations = z.infer<typeof aiRecommendations>;
 export const ITINERARY_SLOTS = ["travel", "morning", "afternoon", "evening", "overnight"] as const;
 export const ITINERARY_KINDS = ["activity", "meal", "travel", "stay", "free_time"] as const;
 
+/** A suggested local start time, "HH:MM" (24-hour). A suggestion, never a schedule. */
+export const START_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** Itinerary item details: the database allows 400 characters, including a short time prefix. */
+export const ITEM_DETAILS_MAX = 380;
+export const ITEMS_PER_DAY_MAX = 14;
+
 export const aiItineraryItem = z.object({
   slot: z.enum(ITINERARY_SLOTS),
   kind: z.enum(ITINERARY_KINDS),
   title: shortText(90),
-  details: z.string().trim().max(280),
+  details: z.string().trim().max(ITEM_DETAILS_MAX),
+  startTime: z.string().regex(START_TIME).nullable(),
   durationMinutes: z.number().int().min(0).max(720).nullable(),
   optional: z.boolean(),
+  /** Usually needs a reservation or ticket ahead of time (a suggestion to check, not a fact). */
+  bookAhead: z.boolean(),
   sourceRefs: refs,
 });
 export type AiItineraryItem = z.infer<typeof aiItineraryItem>;
+
+const usdOrNull = z.number().int().min(0).max(20_000).nullable();
+
+/** One way to stay: the recommended one, or an alternative for comparison. */
+export const aiStayChoice = z.object({
+  name: shortText(90),
+  type: z.enum(ids(STAY_TYPES)),
+  area: shortText(120),
+  sleeping: shortText(200),
+  amenities: z.array(shortText(60)).max(5),
+  convenience: shortText(200),
+  /** Typical nightly price for the whole group, an estimate. */
+  nightlyUsd: usdOrNull,
+  /** Typical total for the whole group for all nights, an estimate. */
+  totalUsd: usdOrNull,
+  tradeoff: z.string().trim().max(200),
+});
+export type AiStayChoice = z.infer<typeof aiStayChoice>;
+
+const aiTransportLeg = z.object({
+  mode: z.enum(ids(TRANSPORT_MODES)),
+  route: shortText(200),
+  departureWindow: shortText(120),
+  durationHours: z.number().min(0).max(24).nullable(),
+});
+
+export const aiTransportChoice = z.object({
+  mode: z.enum(ids(TRANSPORT_MODES)),
+  summary: shortText(200),
+  durationHours: z.number().min(0).max(24).nullable(),
+  /** Typical round-trip cost per person, an estimate. */
+  costPerPersonUsd: usdOrNull,
+  tradeoff: shortText(200),
+});
+export type AiTransportChoice = z.infer<typeof aiTransportChoice>;
+
+export const aiStayPlan = z.object({
+  recommended: aiStayChoice,
+  why: shortText(240),
+  checkIn: shortText(160),
+  checkOut: shortText(160),
+  alternatives: z.array(aiStayChoice).max(2),
+});
+export type AiStayPlan = z.infer<typeof aiStayPlan>;
+
+export const aiTransportPlan = z.object({
+  there: aiTransportLeg,
+  back: aiTransportLeg,
+  local: z.array(shortText(200)).max(4),
+  parking: z.string().trim().max(240),
+  alternatives: z.array(aiTransportChoice).max(2),
+});
+export type AiTransportPlan = z.infer<typeof aiTransportPlan>;
 
 export const aiItinerary = z.object({
   title: shortText(80),
@@ -100,14 +162,17 @@ export const aiItinerary = z.object({
         day: z.number().int().min(1).max(15),
         date: isoDateOrNull,
         theme: shortText(80),
-        items: z.array(aiItineraryItem).min(1).max(10),
+        items: z.array(aiItineraryItem).min(1).max(ITEMS_PER_DAY_MAX),
       }),
     )
     .min(1)
     .max(15),
+  stay: aiStayPlan,
+  transport: aiTransportPlan,
   costs: z.array(aiCostLine).min(1).max(24),
   mealPlan: z.string().trim().max(400),
   needsAddressed: needsAddressed,
+  preparation: z.array(shortText(160)).max(8),
   verificationNeeded: z.array(shortText(200)).max(8),
 });
 export type AiItinerary = z.infer<typeof aiItinerary>;

@@ -8,6 +8,7 @@ import type { Check } from "@/domain/planning/validate";
 import type { PlanningInputs } from "@/server/planning/store";
 import type { ItineraryView } from "@/server/planning/queries";
 import { planOf, type ProposalView } from "./queries";
+import { carryLogistics } from "@/domain/planning/logistics";
 
 /**
  * Change proposals: create, evaluate continuously, and apply.
@@ -160,6 +161,7 @@ export function appliedVersionPayload(base: ItineraryView, plan: PlanState, eval
       needsAddressed: base.needsAddressed,
       verificationNeeded: base.verificationNeeded,
       days: base.days,
+      logistics: carryLogistics(base.logistics, base, { items: plan.items, costs: plan.costs }),
       repaired: false,
       researchMode: "none",
       lastChange: { proposalId: proposal.id, title: proposal.title },

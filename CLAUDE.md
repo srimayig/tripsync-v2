@@ -102,4 +102,4 @@ Flagship: **Trip HQ** with continuous group constraint reconciliation.
 `pnpm check` (all). `pnpm ai:eval` is a live, billable model comparison (needs
 `AI_EVAL_LIVE=1`); default tests never call a paid API (use `src/test/mock-provider.ts`). Migrations: `pnpm supabase migration list --remote`, `pnpm supabase db push --remote`
 (only with explicit approval; never `supabase config push`). `/dev/check-in-preview` (dev only)
-renders the wizard with in-memory actions.
+renders the wizard with in-memory actions; `/dev/itinerary-preview` (dev only, `ITINERARY_PREVIEW_FILE`) renders a saved generation with the real itinerary components.

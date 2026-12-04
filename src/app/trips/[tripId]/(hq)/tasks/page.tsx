@@ -3,11 +3,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AddTaskForm } from "@/components/tasks/add-task";
+import { SuggestedTasks } from "@/components/tasks/suggested-tasks";
 import { TaskControls } from "@/components/tasks/task-controls";
 import { EmptyState } from "@/components/trip-hq/empty-state";
 import { Eyebrow, Pill } from "@/components/ui/primitives";
 import { formatUsd } from "@/domain/money";
 import { roundEstimate } from "@/domain/planning/costs";
+import { pendingSuggestions, suggestTasks } from "@/domain/planning/task-suggestions";
 import { requireUser } from "@/server/auth";
 import { getLatestItinerary } from "@/server/planning/queries";
 import { getTasks } from "@/server/tasks";
@@ -52,6 +54,7 @@ async function Tasks({ params }: Pick<PageProps<"/trips/[tripId]/tasks">, "param
     return r ? (r.isMe ? "You" : r.displayName) : null;
   };
   const isOrganizer = trip.role === "organizer";
+  const suggestions = itinerary ? pendingSuggestions(suggestTasks(itinerary), tasks.map((t) => t.title)) : [];
   const reported = tasks.reduce((s, t) => s + (t.reportedCents ?? 0), 0);
   const toCheck = tasks.filter((t) => t.needsVerification && (t.status === "booked" || t.reportedCents !== null)).length;
 
@@ -66,6 +69,13 @@ async function Tasks({ params }: Pick<PageProps<"/trips/[tripId]/tasks">, "param
           {itinerary?.perPersonCents != null ? ` The plan’s estimate is about ${formatUsd(roundEstimate(itinerary.perPersonCents))} per person; reported amounts are tracked separately.` : ""}
         </p>
       </section>
+      {itinerary && suggestions.length > 0 ? (
+        <SuggestedTasks
+          tripId={trip.id}
+          version={itinerary.version}
+          suggestions={suggestions.map((s) => ({ key: s.key, category: s.category, title: s.title }))}
+        />
+      ) : null}
       <div className="grid gap-10 lg:grid-cols-[1fr_1.3fr]">
         <AddTaskForm tripId={trip.id} members={roster.map((r) => ({ userId: r.userId, name: r.isMe ? "Me" : r.displayName }))} />
         <section aria-label="Tasks" className="flex flex-col gap-4">

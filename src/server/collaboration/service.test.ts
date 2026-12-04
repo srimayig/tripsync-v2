@@ -23,7 +23,7 @@ const LATEST: ItineraryView = {
   id: IT, researchMode: "none", optionId: "o", version: 1, createdAt: "2026-12-03T00:00:00Z", status: "valid", staleReasons: [],
   participantCount: 2, title: "Russian River weekend", overview: "Redwoods and river.", mealPlan: "Cook in.", needsAddressed: [],
   verificationNeeded: ["Check cabin heating"], days: [{ day: 1, date: null, theme: "Arrive" }, { day: 2, date: null, theme: "Home" }],
-  repaired: false, checks: [{ id: "need:vegetarian", label: "Vegetarian", status: "planned", detail: "Planned" }],
+  logistics: null, repaired: false, checks: [{ id: "need:vegetarian", label: "Vegetarian", status: "planned", detail: "Planned" }],
   perPersonCents: 47_000, costCompleteness: "complete", budgetFit: "fits", sources: [],
   items: [
     { day: 1, date: null, position: 1, slot: "travel", kind: "travel", title: "Drive up", details: "", durationMinutes: 150, optional: false, sourceRefs: [] },

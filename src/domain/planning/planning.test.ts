@@ -264,7 +264,7 @@ describe("itinerary validation", () => {
 
   it("flags overpacked days and wrong structure as repairable", () => {
     const base = itinerary();
-    const extra = { slot: "evening" as const, kind: "activity" as const, title: "Bar crawl", details: "", durationMinutes: 120, optional: false, sourceRefs: [] };
+    const extra = { slot: "evening" as const, kind: "activity" as const, title: "Bar crawl", details: "", startTime: null, durationMinutes: 120, optional: false, bookAhead: false, sourceRefs: [] };
     const packed = { ...base, days: [base.days[0], { ...base.days[1], items: [...base.days[1].items, extra] }] };
     const v = validateItinerary(packed, gc, ctx);
     expect(v.valid).toBe(false);
@@ -280,7 +280,7 @@ describe("itinerary validation", () => {
         ...d,
         items: [
           ...d.items.map((i) => (i.kind === "stay" ? { ...i, durationMinutes: 480 } : i)),
-          ...(d.day === 2 ? [{ slot: "afternoon" as const, kind: "free_time" as const, title: "Downtime at the cabin", details: "", durationMinutes: 180, optional: false, sourceRefs: [] }] : []),
+          ...(d.day === 2 ? [{ slot: "afternoon" as const, kind: "free_time" as const, title: "Downtime at the cabin", details: "", startTime: null, durationMinutes: 180, optional: false, bookAhead: false, sourceRefs: [] }] : []),
         ],
       })),
     };
@@ -292,7 +292,7 @@ describe("itinerary validation", () => {
 
   it("still fails a genuinely overscheduled day", () => {
     const base = itinerary();
-    const long = (kind: "travel" | "meal", durationMinutes: number) => ({ slot: "evening" as const, kind, title: `Long ${kind}`, details: "", durationMinutes, optional: false, sourceRefs: [1] });
+    const long = (kind: "travel" | "meal", durationMinutes: number) => ({ slot: "evening" as const, kind, title: `Long ${kind}`, details: "", startTime: null, durationMinutes, optional: false, bookAhead: false, sourceRefs: [1] });
     const overfull = {
       ...base,
       days: base.days.map((d) => (d.day === 2 ? { ...d, items: [...d.items, long("travel", 400), long("meal", 120)] } : d)),

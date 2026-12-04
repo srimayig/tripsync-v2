@@ -3,6 +3,7 @@ import { ACCESSIBILITY, DIETARY, STAY_TYPES, TRANSPORT_MODES, labelOf } from "@/
 import type { AiCostLine, AiItinerary, AiOption } from "./ai-schemas";
 import type { GroupConstraints } from "./constraints";
 import { budgetFit, dollarsToCents, summarizeCosts, type BudgetFit, type CostLine, type CostSummary } from "./costs";
+import { checkLogistics } from "./logistics";
 
 /**
  * Independent validation of AI proposals. The model's own claims are never
@@ -491,6 +492,11 @@ export function validateItinerary(
   checks.push(budgetCheck(fit, cost));
   if (fit === "over_hard") repairable.push("The estimated cost per person is over a traveler’s hard budget; choose cheaper options.");
 
+  // Where to stay and how to get around: firm limits, and agreement with the lodging line.
+  const logistics = checkLogistics(itinerary, gc, costLines);
+  checks.push(...logistics.checks);
+  repairable.push(...logistics.repairable);
+
   return {
     valid: !checks.some((c) => c.status === "violated"),
     checks,
@@ -501,6 +507,7 @@ export function validateItinerary(
     integrity: ctx.integrity,
     cleaned: {
       ...itinerary,
+      ...logistics.cleaned,
       days,
       costs: itinerary.costs.map((c, i) => ({ ...c, ...aiEvidence(own[i]) })),
       needsAddressed: itinerary.needsAddressed.map((n, i) => ({ ...n, sourceRefs: needs.cleaned[i].sourceRefs })),

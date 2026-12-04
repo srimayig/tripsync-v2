@@ -30,8 +30,12 @@ const RECOMMENDATION_LIMITS = `${SHARED_LIMITS}
 - options: at most 3. Each: whyItFits 1–4 items; experiences 1–6; costs 1–16 lines; needsAddressed at most 12; tradeoffs at most 4; unresolved at most 5; notIdealIf 1–3; nights 1–14; oneWayHoursMin/Max between 0 and 24; summary under 320 characters.
 - blockers: at most 4, each with 1–3 resolutions. assumptions: at most 6.`;
 
-const ITINERARY_LIMITS = `${SHARED_LIMITS}
-- days: at most 15, each with 1–10 items. durationMinutes 0–720 or null. costs: 1–24 lines. needsAddressed at most 12. verificationNeeded: at most 8. overview and mealPlan under 400 characters.`;
+const ITINERARY_LIMITS = `Output limits (a response that breaks any of these is discarded):
+- Dates are YYYY-MM-DD or null. amountUsd, nightlyUsd, totalUsd and costPerPersonUsd are whole numbers from 0 to 20000, or null.
+- sourceRefs: at most 6 numbers per list, each a number from the <sources> list.
+- Titles under 60 characters. Item details under 300 characters. Other one-line fields under 160 characters.
+- days: at most 15, each with 1–14 items. startTime is "HH:MM" (24-hour) or null. durationMinutes 0–720 or null. costs: 1–24 lines. needsAddressed at most 12. preparation and verificationNeeded: at most 8 each. overview and mealPlan under 400 characters.
+- stay.alternatives and transport.alternatives: at most 2 each. stay amenities: at most 5. transport.local: at most 4. durationHours between 0 and 24 or null.`;
 
 const NEED_IDS =
   "vegetarian, vegan, gluten_free, dairy_free, halal, kosher, nut_allergy, shellfish_allergy; step_free, limited_walking, quiet_space, near_restroom";
@@ -153,18 +157,37 @@ export function itinerarySynthesisPrompt(
 ): string {
   return `${SHARED_RULES}
 
-Write a day-by-day itinerary for the chosen getaway below: exactly ${option.nights + 1} days numbered 1 to ${option.nights + 1} (${option.nights} nights)${
+Write a detailed, practical day-by-day plan for the chosen getaway below, as a good travel concierge would: exactly ${option.nights + 1} days numbered 1 to ${option.nights + 1} (${option.nights} nights)${
     option.dates.start ? `, starting ${option.dates.start} (give each day's date)` : " (set each day's date to null)"
-  }.
-- Day 1 starts with travel there and the last day ends with travel home (kind "travel").
-- Respect the group's pace: ${brief.preferences.pace.join(", ") || "balanced"}. Relaxed means at most 2 planned activities a day; balanced 3; packed 5. Put extras as optional items. Leave real downtime.
+  }.${option.nights >= 6 ? " This is a long trip: keep each day to at most 8 items and item details under 160 characters." : ""}
+
+Each day:
+- Day 1 starts with travel there (kind "travel") and includes checking in; the last day includes checking out and travel home. Put arrival and departure windows in those items.
+- Respect the group's pace: ${brief.preferences.pace.join(", ") || "balanced"}. Relaxed means at most 2 planned activities a day; balanced 3; packed 5. Put extras as optional items, and offer a free or lower-cost optional alternative where one makes sense. More detail must not mean a fuller day: leave real downtime (kind "free_time").
+- Cover breakfast, lunch and dinner every full day (kind "meal"), saying where or how: cook at the stay, picnic, or a kind of place or a well-known spot. Plan meals for everyone's dietary needs.
+- Add a short "travel" item when moving between areas takes more than about 20 minutes, with how (drive, shuttle, walk) and roughly how long. Mention parking where it matters.
+- Give each item a suggested startTime that fits the order of the day and its duration (null for the overnight stay). These are suggestions, not schedules.
+- Be specific: name the trail, beach, viewpoint, neighborhood or well-known place rather than "explore the area". Say what to do there and any tip (when to go, what to bring). Named places are suggestions to check, never confirmed.
+- Set bookAhead true on items that usually need a reservation, ticket or permit ahead of time (popular restaurants for groups, timed entries, tours, rentals). Never say one is booked.
+- Lodging is a "stay" item on each night ("overnight" slot), naming the recommended stay.
 - Sequence activities realistically by area, include transition time in durations, and don't stack long activities back to back.
-- Include meals (kind "meal") that work for everyone's dietary needs, and describe this in mealPlan.
-- Lodging is a "stay" item on each night ("overnight" slot).
+
+Where to stay ("stay"):
+- recommended: the stay the itinerary and the lodging cost line use, of the chosen option's stay type. Give a descriptive name (e.g. "3-bedroom cabin near Guerneville"), never a specific listing or hotel you can't verify. Give the area, how everyone sleeps (beds and rooms for the group size), up to 5 typical amenities to look for, location convenience, and typical nightlyUsd and totalUsd for the whole group.
+- totalUsd must match the lodging cost line. why says why it suits this group. checkIn and checkOut give typical times to confirm with the host.
+- alternatives: up to 2 different approaches (another area or stay type the group allows), each with typical prices and its tradeoff. Alternatives are only for comparison: never add them to costs.
+
+Getting there and around ("transport"):
+- there and back: the mode, route, a suggested departure window, and typical duration. Never give flight numbers, timetables, or exact fares.
+- local: how the group gets around once there (carpool, transit, walking). parking: where to park and typical parking costs, or "" if not relevant.
+- alternatives: up to 2 other ways the group could travel, allowed by hardRequirements, with typical round-trip cost per person and the tradeoff. Never add them to costs.
+
+Also:
 - "needsAddressed" must have one entry per item in hardRequirements.mustAccommodate (ids: ${NEED_IDS}), saying concretely how the itinerary handles it (e.g. which stops have restrooms or step-free access). This is a plan, not a guarantee.
-- ${COST_RULES}
-- Start from the chosen option's estimated costs below. Keep its contingency and fee lines unless you have a reason to change them; if you change or drop any line, say why in that line's note.
-- List anything the group must check before booking in verificationNeeded (e.g. reservations, hours, accessibility details).
+- ${COST_RULES} Also cover local transport and parking when they cost anything.
+- Start from the chosen option's estimated costs below. Keep its contingency and fee lines unless you have a reason to change them; if you change or drop any line, say why in that line's note. Never shrink an estimate to make the total look better.
+- preparation: up to 8 short things to do before the trip (who drives, what to pack, groceries, permits, downloads for offline maps).
+- verificationNeeded: anything the group must check before booking (prices, hours, availability, accessibility details).
 
 ${ITINERARY_LIMITS}
 

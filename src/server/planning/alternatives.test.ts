@@ -38,7 +38,7 @@ const cost = (category: CostLine["category"], label: string, amountCents: number
 
 const LATEST = {
   id: IT, researchMode: "none", optionId: "o", version: 1, createdAt: "", status: "valid", staleReasons: [], participantCount: 2,
-  title: "Russian River", overview: "", mealPlan: "", needsAddressed: [], verificationNeeded: [], repaired: false, checks: [],
+  title: "Russian River", overview: "", mealPlan: "", needsAddressed: [], verificationNeeded: [], logistics: null, repaired: false, checks: [],
   perPersonCents: 47_000, costCompleteness: "complete", budgetFit: "fits", sources: [],
   days: [{ day: 1, date: null, theme: "Arrive" }],
   items: [

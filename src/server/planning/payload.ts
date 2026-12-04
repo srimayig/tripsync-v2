@@ -3,6 +3,7 @@ import { toGroupView, type GroupConstraints } from "@/domain/planning/constraint
 import type { CostLine, CostSummary } from "@/domain/planning/costs";
 import { RESOLUTION_KEYS, redactDeep, type PrivacyContext } from "@/domain/planning/privacy";
 import type { Readiness } from "@/domain/planning/readiness";
+import { logisticsOf, withStartTime } from "@/domain/planning/logistics";
 
 /**
  * Builds what gets persisted. Everything here is visible to every trip
@@ -100,6 +101,7 @@ export function buildItineraryPayload(outcome: ItineraryOutcome, privacy: Privac
       needsAddressed: itinerary.needsAddressed,
       verificationNeeded: itinerary.verificationNeeded,
       days: itinerary.days.map((d) => ({ day: d.day, date: d.date, theme: d.theme })),
+      logistics: logisticsOf(itinerary),
       repaired: outcome.repaired,
     }),
     validation: {
@@ -119,7 +121,7 @@ export function buildItineraryPayload(outcome: ItineraryOutcome, privacy: Privac
         slot: item.slot,
         kind: item.kind,
         title: item.title,
-        details: item.details,
+        details: withStartTime(item.details, item.startTime),
         duration_minutes: item.durationMinutes,
         optional: item.optional,
         source_refs: item.sourceRefs,
