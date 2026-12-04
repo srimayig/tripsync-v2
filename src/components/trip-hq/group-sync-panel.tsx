@@ -10,14 +10,14 @@ const KIND = {
   conflict: {
     label: "Conflict",
     icon: CircleAlert,
-    className: "border-terracotta/30 bg-terracotta-soft/60",
-    iconClass: "text-terracotta-ink",
+    className: "border-coral/30 bg-coral-soft/60",
+    iconClass: "text-coral-ink",
   },
-  tension: { label: "Needs a compromise", icon: Scale, className: "border-sun/40 bg-sun-soft/60", iconClass: "text-ink" },
+  tension: { label: "Needs a compromise", icon: Scale, className: "border-amber/40 bg-amber-soft/60", iconClass: "text-ink" },
   missing: {
     label: "Waiting on info",
     icon: CircleDashed,
-    className: "border-line bg-white/50",
+    className: "border-line bg-paper",
     iconClass: "text-ink-faint",
   },
 } as const;
@@ -27,8 +27,8 @@ export function GroupSyncPanel({ sync }: { sync: GroupSync }) {
 
   if (readiness.submitted === 0) {
     return (
-      <div className="rounded-[1.5rem] border border-dashed border-line p-8 text-center">
-        <Users aria-hidden="true" className="mx-auto size-8 text-forest" />
+      <div className="rounded-card border border-dashed border-line p-8 text-center">
+        <Users aria-hidden="true" className="mx-auto size-8 text-brand" />
         <h3 className="mt-3 font-display text-2xl font-medium">Group Sync starts with the first check-in</h3>
         <p className="mx-auto mt-2 max-w-md text-ink-muted">
           As travelers check in, TripSync finds where your group agrees, where it doesn’t, and what’s still missing.
@@ -168,7 +168,7 @@ function Findings({ findings }: { findings: Finding[] }) {
           <li key={`${f.topic}-${i}`} className={cn("flex gap-4 rounded-2xl border p-4", kind.className)}>
             <Icon aria-hidden="true" className={cn("mt-0.5 size-5 shrink-0", kind.iconClass)} />
             <div>
-              <p className="text-xs font-semibold tracking-wide text-ink-muted uppercase">{kind.label}</p>
+              <p className="board font-semibold text-ink-muted">{kind.label}</p>
               <p className="mt-0.5 font-medium text-ink">{f.title}</p>
               <p className="mt-0.5 text-sm text-ink-muted">{f.detail}</p>
             </div>
@@ -182,7 +182,7 @@ function Findings({ findings }: { findings: Finding[] }) {
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div className="border-t border-line pt-4">
-      <dt className="text-xs font-semibold tracking-[0.14em] text-forest uppercase">{label}</dt>
+      <dt className="board font-semibold text-brand">{label}</dt>
       {hint ? <p className="mt-0.5 text-xs text-ink-faint">{hint}</p> : null}
       <dd className="mt-2">{children}</dd>
     </div>
@@ -195,9 +195,9 @@ function Tallies({ tallies, outOf, empty }: { tallies: Tally[]; outOf: number; e
     <ul className="flex flex-wrap gap-2">
       {tallies.map((t) => (
         <li key={t.id}>
-          <Pill tone="forest" className="text-sm">
+          <Pill tone="success" className="text-sm">
             {t.label}
-            <span className="text-forest/70">
+            <span className="text-brand/70">
               {t.count}/{outOf}
             </span>
           </Pill>

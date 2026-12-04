@@ -28,7 +28,7 @@ export const maxDuration = 180;
 
 export default function GetawaysPage({ params }: PageProps<"/trips/[tripId]/getaways">) {
   return (
-    <Suspense fallback={<div aria-busy="true" className="h-64 animate-pulse rounded-[1.5rem] bg-sand" />}>
+    <Suspense fallback={<div aria-busy="true" className="h-64 animate-pulse rounded-card bg-mist" />}>
       <Getaways params={params} />
     </Suspense>
   );
@@ -139,7 +139,7 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
               ))}
             </section>
           ) : (
-            <section className="rounded-[1.5rem] border border-line bg-white/40 p-8">
+            <section className="rounded-card border border-line bg-white/40 p-8">
               <h3 className="font-display text-2xl font-medium">
                 No feasible option was found within the current constraints
               </h3>
@@ -163,7 +163,7 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
             <p className="text-sm text-ink-muted">
               Developing <span className="font-medium text-ink">{selection.title}</span>. Choosing a destination isn’t
               final: the plan is approved only when every traveler approves it.{" "}
-              <Link href={`/trips/${trip.id}/itinerary`} className="text-forest underline-offset-4 hover:underline">
+              <Link href={`/trips/${trip.id}/itinerary`} className="text-brand underline-offset-4 hover:underline">
                 See the itinerary
               </Link>
             </p>
@@ -212,8 +212,8 @@ async function Getaways({ params }: Pick<PageProps<"/trips/[tripId]/getaways">, 
           </section>
         </>
       ) : readiness.canPlan && isOrganizer && availability.available && !running ? (
-        <section className="rounded-[1.5rem] border border-dashed border-line p-8 text-ink-muted">
-          <Compass aria-hidden="true" className="size-6 text-forest" />
+        <section className="rounded-card border border-dashed border-line p-8 text-ink-muted">
+          <Compass aria-hidden="true" className="size-6 text-brand" />
           <p className="mt-3 max-w-xl">
             When you explore, TripSync researches up to three distinct getaways, then checks each against the group’s
             constraints before showing it. Nothing is generated until you press the button.
@@ -241,15 +241,27 @@ function OptionCard({
 }) {
   const c = o.content;
   return (
-    <article className="flex flex-col rounded-[1.5rem] border border-line bg-white/50 p-6 shadow-soft">
+    <article className={`flex flex-col overflow-hidden rounded-card border bg-paper shadow-soft ${selected ? "border-brand ring-2 ring-brand/30" : "border-line"}`}>
+      {/* Departure-board header: destination as the "to" on a boarding pass. */}
+      <div className="bg-midnight px-6 pt-5 pb-6 text-white">
+        <div className="flex items-center justify-between gap-3">
+          <p className="board text-sky">Getaway option</p>
+          {c ? (
+            <p className="board text-white/60">
+              {c.nights} {c.nights === 1 ? "night" : "nights"}
+            </p>
+          ) : null}
+        </div>
+        <p className="mt-3 font-mono text-xs tracking-widest text-white/55 uppercase">To</p>
+        <p className="font-display text-3xl leading-tight font-medium break-words">{o.destination}</p>
+        <p className="mt-1 text-sm text-white/65">{o.region}</p>
+      </div>
+      <div className="flex flex-1 flex-col p-6">
       <div className="flex flex-wrap items-center gap-2">
         <BudgetFitPill fit={o.budgetFit} />
-        {selected ? <Pill tone="ocean">Selected to develop</Pill> : null}
+        {selected ? <Pill tone="info">Selected to develop</Pill> : null}
       </div>
-      <p className="mt-5 text-sm text-ink-muted">
-        {o.destination} · {o.region}
-      </p>
-      <h3 className="mt-1 font-display text-2xl leading-snug font-medium">{o.title}</h3>
+      <h3 className="mt-4 font-display text-2xl leading-snug font-medium">{o.title}</h3>
       {c ? <p className="mt-3 text-sm leading-relaxed text-ink-muted">{c.summary}</p> : null}
 
       <PerPerson cents={o.perPersonCents} completeness={o.costCompleteness} className="mt-6" />
@@ -257,16 +269,16 @@ function OptionCard({
       {c ? (
         <ul className="mt-5 flex flex-col gap-2 text-sm text-ink-muted">
           <li className="flex items-center gap-2">
-            <Clock aria-hidden="true" className="size-4 text-forest" />
+            <Clock aria-hidden="true" className="size-4 text-brand" />
             {labelOf(TRANSPORT_MODES, c.transport.mode)}, about {c.transport.oneWayHoursMin}–{c.transport.oneWayHoursMax} hrs
             each way
           </li>
           <li className="flex items-center gap-2">
-            <Moon aria-hidden="true" className="size-4 text-forest" />
+            <Moon aria-hidden="true" className="size-4 text-brand" />
             {c.nights} {c.nights === 1 ? "night" : "nights"}
           </li>
           <li className="flex items-center gap-2">
-            <Home aria-hidden="true" className="size-4 text-forest" />
+            <Home aria-hidden="true" className="size-4 text-brand" />
             {labelOf(STAY_TYPES, c.stay.type)}
           </li>
         </ul>
@@ -288,12 +300,13 @@ function OptionCard({
       <div className="mt-auto flex flex-wrap items-center gap-3 pt-6">
         <Link
           href={`/trips/${tripId}/getaways/${o.id}`}
-          className="inline-flex items-center gap-1 text-sm font-medium text-forest hover:underline"
+          className="inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline"
         >
           Full details <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
         {canSelect ? <SelectOptionButton tripId={tripId} optionId={o.id} selected={selected} /> : null}
         <VoteOnOption tripId={tripId} optionId={o.id} vote={vote} isOrganizer={isOrganizer} selected={selected} />
+      </div>
       </div>
     </article>
   );

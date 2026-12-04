@@ -30,7 +30,7 @@ export function Question({
       {hint ? <p className="mt-1 text-sm text-ink-muted">{hint}</p> : null}
       <div className="mt-4">{children}</div>
       {error ? (
-        <p role="alert" className="mt-3 text-sm text-terracotta-ink">
+        <p role="alert" className="mt-3 text-sm text-coral-ink">
           {error}
         </p>
       ) : null}
@@ -53,10 +53,10 @@ export function ChoiceCard({ type, name, checked, onChange, label, hint, icon: I
   return (
     <label
       className={cn(
-        "group relative flex cursor-pointer items-start gap-3 rounded-2xl border bg-white/60 p-4 transition-all duration-200 ease-out-soft",
-        "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-forest",
+        "group relative flex cursor-pointer items-start gap-3 rounded-2xl border bg-paper p-4 transition-all duration-200 ease-out-soft",
+        "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
         checked
-          ? "border-forest bg-forest-soft/60 shadow-soft"
+          ? "border-brand bg-brand-soft/60 shadow-soft"
           : "border-line hover:border-ink/25 hover:bg-white motion-safe:hover:-translate-y-0.5",
         disabled && "pointer-events-none opacity-50",
       )}
@@ -73,7 +73,7 @@ export function ChoiceCard({ type, name, checked, onChange, label, hint, icon: I
         <span
           className={cn(
             "grid size-10 shrink-0 place-items-center rounded-xl transition-colors",
-            checked ? "bg-forest text-ivory" : "bg-sand text-forest",
+            checked ? "bg-brand text-canvas" : "bg-mist text-brand",
           )}
         >
           <Icon aria-hidden="true" className="size-5" />
@@ -100,8 +100,8 @@ export function ImageChoice({
     <label
       className={cn(
         "group relative block aspect-[4/5] cursor-pointer overflow-hidden rounded-2xl transition-all duration-300 ease-out-soft sm:aspect-[3/4]",
-        "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-forest",
-        checked ? "ring-3 ring-forest ring-offset-2 ring-offset-ivory" : "motion-safe:hover:-translate-y-1",
+        "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
+        checked ? "ring-3 ring-brand ring-offset-2 ring-offset-canvas" : "motion-safe:hover:-translate-y-1",
       )}
     >
       <input type={type} name={name} checked={checked} onChange={onChange} className="sr-only" />
@@ -119,10 +119,10 @@ export function ImageChoice({
         aria-hidden="true"
         className={cn(
           "absolute inset-0 bg-gradient-to-t from-ink/75 via-ink/10 to-transparent transition-opacity",
-          checked && "from-forest-deep/85",
+          checked && "from-brand-deep/85",
         )}
       />
-      <span className="absolute right-3 bottom-3 left-3 font-display text-lg leading-tight font-medium text-ivory">
+      <span className="absolute right-3 bottom-3 left-3 font-display text-lg leading-tight font-medium text-canvas">
         {label}
       </span>
       <span className="absolute top-3 right-3">
@@ -139,9 +139,9 @@ function SelectedMark({ checked, inverse }: { checked: boolean; inverse?: boolea
       className={cn(
         "grid size-6 shrink-0 place-items-center rounded-full border-2 transition-all duration-200",
         checked
-          ? "scale-100 border-forest bg-forest text-ivory"
+          ? "scale-100 border-brand bg-brand text-canvas"
           : inverse
-            ? "scale-90 border-ivory/80 bg-ink/20"
+            ? "scale-90 border-canvas/80 bg-ink/20"
             : "scale-90 border-line bg-white",
       )}
     >
@@ -163,10 +163,10 @@ export function Chip({
     <label
       className={cn(
         "inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-all duration-200",
-        "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-forest",
+        "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
         checked
-          ? "border-forest bg-forest text-ivory"
-          : "border-line bg-white/60 text-ink hover:border-ink/30 hover:bg-white",
+          ? "border-brand bg-brand text-canvas"
+          : "border-line bg-paper text-ink hover:border-ink/30 hover:bg-white",
         disabled && "pointer-events-none opacity-45",
       )}
     >
@@ -200,7 +200,7 @@ export function Segmented<T extends string | number>({
 }) {
   return (
     <div
-      className={cn("gap-1 rounded-2xl bg-sand p-1", fullWidth ? "grid w-full" : "inline-flex flex-wrap")}
+      className={cn("gap-1 rounded-2xl bg-mist p-1", fullWidth ? "grid w-full" : "inline-flex flex-wrap")}
       style={fullWidth ? { gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` } : undefined}
     >
       {options.map((o) => (
@@ -208,7 +208,7 @@ export function Segmented<T extends string | number>({
           key={String(o.id)}
           className={cn(
             "cursor-pointer rounded-xl px-3 py-2.5 text-center text-sm font-medium transition-all duration-200 sm:px-4",
-            "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-forest",
+            "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand",
             value === o.id ? "bg-white text-ink shadow-soft" : "text-ink-muted hover:text-ink",
           )}
         >

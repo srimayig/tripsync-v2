@@ -1,21 +1,41 @@
 "use client";
 
-import { Compass, LoaderCircle, MapPin } from "lucide-react";
+import { Compass, LoaderCircle, MapPin, Sparkles } from "lucide-react";
+import Image from "next/image";
 import { useActionState, useState } from "react";
 import { ChoiceCard, Question, Stepper } from "@/components/check-in/controls";
 import { Button } from "@/components/ui/button";
 import { Alert, Field, TextInput } from "@/components/ui/form";
 import { createTripAction, type CreateTripState } from "./actions";
 
-export function NewTripForm() {
+export type TripInspiration = { title: string; destination: string; photo: { src: string; alt: string } };
+
+export function NewTripForm({ inspiration = null }: { inspiration?: TripInspiration | null }) {
   const [state, action, pending] = useActionState<CreateTripState, FormData>(createTripAction, {});
-  const [mode, setMode] = useState<"open" | "known">("open");
+  const [mode, setMode] = useState<"open" | "known">(inspiration ? "known" : "open");
   const [groupSize, setGroupSize] = useState(4);
   const errors = state.fieldErrors ?? {};
 
   return (
     <form action={action} className="flex flex-col gap-10">
       {state.error ? <Alert>{state.error}</Alert> : null}
+
+      {inspiration ? (
+        <div className="flex items-center gap-4 rounded-lg border border-brand/25 bg-brand-soft/60 p-3">
+          <div className="relative size-16 shrink-0 overflow-hidden rounded-md">
+            <Image src={inspiration.photo.src} alt="" fill sizes="64px" className="object-cover" />
+          </div>
+          <p className="text-sm text-ink">
+            <span className="flex items-center gap-1.5 font-semibold">
+              <Sparkles aria-hidden="true" className="size-4 text-brand" /> Inspired by a sample idea
+            </span>
+            <span className="text-ink-muted">
+              &ldquo;{inspiration.title}&rdquo; from the Community preview. Only the destination is filled in. Your group&rsquo;s
+              check-ins shape the actual plan.
+            </span>
+          </p>
+        </div>
+      ) : null}
 
       <Field
         id="name"
@@ -67,7 +87,8 @@ export function NewTripForm() {
               name="destination"
               maxLength={120}
               placeholder="e.g. Lake Tahoe"
-              autoFocus
+              defaultValue={inspiration?.destination}
+              autoFocus={!inspiration}
               aria-invalid={!!errors.destination}
             />
           </div>

@@ -253,3 +253,9 @@ export function planOf(it: Pick<ItineraryView, "days" | "items" | "costs">): Pla
     costs: it.costs,
   };
 }
+
+/** Open proposals on a trip still waiting for this member's response (authors approve on creation). */
+export async function countAwaitingMyResponse(tripId: string, userId: string): Promise<number> {
+  const proposals = await getProposals(tripId);
+  return proposals.filter((p) => p.status === "open" && !p.responses.some((r) => r.userId === userId)).length;
+}

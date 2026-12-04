@@ -12,7 +12,7 @@ export function AddInspirationForm({ tripId }: { tripId: string }) {
     if (state.done) form.current?.reset();
   }, [state]);
   return (
-    <form ref={form} action={action} className="flex flex-col gap-4 rounded-[1.5rem] border border-line bg-white/50 p-6 shadow-soft">
+    <form ref={form} action={action} className="flex flex-col gap-4 rounded-card border border-line bg-paper p-6 shadow-soft">
       <Field id="url" label="Link" hint="A TikTok, Instagram, YouTube or any web link (https)." error={state.fieldErrors?.url}>
         <TextInput id="url" name="url" type="url" inputMode="url" required maxLength={2048} placeholder="https://www.tiktok.com/@…" aria-describedby="url-hint url-error" />
       </Field>

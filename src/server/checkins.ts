@@ -202,3 +202,10 @@ async function savePreferences(userId: string, preferences: Record<string, unkno
   const { error: insertError } = await supabase.from("traveler_preferences").insert({ preferences });
   if (insertError) throw new Error(`Failed to save preferences: ${insertError.message}`);
 }
+
+/** Whether the user has saved a travel style for prefilling future check-ins (own row only, via RLS). */
+export async function hasSavedPreferences(userId: string): Promise<boolean> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.from("traveler_preferences").select("preferences").eq("user_id", userId).maybeSingle();
+  return !!data && Object.keys((data.preferences as Record<string, unknown> | null) ?? {}).length > 0;
+}

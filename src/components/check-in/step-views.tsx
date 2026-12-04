@@ -90,7 +90,7 @@ export function FromStep({ form, update, errors }: StepProps) {
         Departure city
       </label>
       <div className="relative">
-        <MapPin aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-forest" />
+        <MapPin aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-brand" />
         <input
           id="departureCity"
           className={cn(inputClasses, "py-4 pl-12 font-display text-xl")}
@@ -104,7 +104,7 @@ export function FromStep({ form, update, errors }: StepProps) {
         />
       </div>
       {errors.departureCity ? (
-        <p id="departureCity-error" role="alert" className="mt-3 text-sm text-terracotta-ink">
+        <p id="departureCity-error" role="alert" className="mt-3 text-sm text-coral-ink">
           {errors.departureCity}
         </p>
       ) : (
@@ -228,7 +228,7 @@ export function DatesStep({ form, update, errors }: StepProps) {
               onChange={(e) => update("startDate", e.target.value)}
               aria-invalid={!!errors.startDate}
             />
-            {errors.startDate ? <p role="alert" className="text-sm text-terracotta-ink">{errors.startDate}</p> : null}
+            {errors.startDate ? <p role="alert" className="text-sm text-coral-ink">{errors.startDate}</p> : null}
           </div>
           <div className="flex flex-col gap-2">
             <label htmlFor="endDate" className="text-sm font-medium">
@@ -243,7 +243,7 @@ export function DatesStep({ form, update, errors }: StepProps) {
               onChange={(e) => update("endDate", e.target.value)}
               aria-invalid={!!errors.endDate}
             />
-            {errors.endDate ? <p role="alert" className="text-sm text-terracotta-ink">{errors.endDate}</p> : null}
+            {errors.endDate ? <p role="alert" className="text-sm text-coral-ink">{errors.endDate}</p> : null}
           </div>
         </div>
       ) : null}
@@ -269,8 +269,8 @@ export function BudgetStep({ form, update, errors }: StepProps) {
   const [custom, setCustom] = useState(!isPreset && form.budgetDollars !== null);
   return (
     <div className="flex flex-col gap-10">
-      <div className="flex items-start gap-3 rounded-2xl bg-sun-soft/70 p-4 text-sm leading-relaxed">
-        <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-terracotta-ink" />
+      <div className="flex items-start gap-3 rounded-2xl bg-amber-soft/70 p-4 text-sm leading-relaxed">
+        <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-coral-ink" />
         <p>
           <strong className="font-semibold">Private to you.</strong> The group never sees your number. TripSync only
           uses it to check whether options fit.
@@ -419,7 +419,7 @@ export function ActivitiesStep({ form, update }: StepProps) {
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="mt-5 text-sm font-medium text-forest underline underline-offset-4"
+          className="mt-5 text-sm font-medium text-brand underline underline-offset-4"
         >
           Show all activities
         </button>
@@ -540,8 +540,8 @@ export function StayStep({ form, update, errors }: StepProps) {
 export function NeedsStep({ form, update }: StepProps) {
   return (
     <div className="flex flex-col gap-10">
-      <div className="flex items-start gap-3 rounded-2xl bg-ocean-soft/70 p-4 text-sm leading-relaxed text-ink">
-        <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ocean" />
+      <div className="flex items-start gap-3 rounded-2xl bg-sky-soft/70 p-4 text-sm leading-relaxed text-ink">
+        <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-sky-ink" />
         <p>
           The group only sees anonymous totals, like “1 vegan.” Never who it is. These are always treated as
           non-negotiable.
@@ -643,8 +643,8 @@ export function PrioritiesStep({ form, update }: StepProps) {
                   key={c.id}
                   className={cn(
                     "flex items-center gap-3 rounded-xl border px-4 py-3 transition-colors",
-                    "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-forest",
-                    checked ? "border-forest/50 bg-forest-soft/50" : "border-line bg-white/60",
+                    "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand",
+                    checked ? "border-brand/50 bg-brand-soft/50" : "border-line bg-paper",
                     c.locked ? "cursor-default" : "cursor-pointer hover:border-ink/25",
                   )}
                 >
@@ -659,7 +659,7 @@ export function PrioritiesStep({ form, update }: StepProps) {
                     aria-hidden="true"
                     className={cn(
                       "grid size-5 place-items-center rounded-md border-2",
-                      checked ? "border-forest bg-forest text-ivory" : "border-line bg-white",
+                      checked ? "border-brand bg-brand text-canvas" : "border-line bg-white",
                     )}
                   >
                     {checked ? <Check className="size-3" strokeWidth={3} /> : null}

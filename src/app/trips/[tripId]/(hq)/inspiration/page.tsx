@@ -1,4 +1,4 @@
-import { ExternalLink, Lightbulb } from "lucide-react";
+import { Camera, ExternalLink, Globe, Lightbulb, Music2, Play } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -19,19 +19,22 @@ export const metadata: Metadata = { title: "Inspiration" };
 
 export default function InspirationPage({ params }: PageProps<"/trips/[tripId]/inspiration">) {
   return (
-    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-[1.5rem] bg-sand" />}>
+    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-card bg-mist" />}>
       <Inspiration params={params} />
     </Suspense>
   );
 }
 
 // Text-only platform marks: no third-party logos, previews or thumbnails.
+/** A colored band per source so the board scans like a mood board. */
 const PLATFORM_STYLE: Record<Platform, string> = {
-  tiktok: "bg-ink text-ivory",
-  instagram: "bg-terracotta-soft text-terracotta-ink",
-  youtube: "bg-sun-soft text-ink",
-  web: "bg-ocean-soft text-ocean",
+  tiktok: "bg-midnight text-white",
+  instagram: "bg-peach text-ink",
+  youtube: "bg-coral text-white",
+  web: "bg-sky-soft text-sky-ink",
 };
+
+const PLATFORM_ICON: Record<Platform, typeof Globe> = { tiktok: Music2, instagram: Camera, youtube: Play, web: Globe };
 
 function hostOf(url: string) {
   try {
@@ -75,17 +78,22 @@ async function Inspiration({ params }: Pick<PageProps<"/trips/[tripId]/inspirati
 
       <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr]">
         <AddInspirationForm tripId={trip.id} />
-        <section aria-label="Shared ideas" className="flex flex-col gap-4">
+        <section aria-label="Shared ideas" className="columns-1 gap-4 sm:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
           {items.length === 0 ? (
             <p className="text-sm text-ink-muted">Nothing here yet. Add the first idea.</p>
           ) : (
             items.map((i) => (
-              <article key={i.id} className="rounded-[1.5rem] border border-line bg-white/50 p-5 shadow-soft">
+              <article key={i.id} className="overflow-hidden rounded-card border border-line bg-paper shadow-soft">
+                <div className={cn("flex items-center gap-2 px-5 py-2.5", PLATFORM_STYLE[i.platform])}>
+                  {(() => {
+                    const Icon = PLATFORM_ICON[i.platform];
+                    return <Icon aria-hidden="true" className="size-4" />;
+                  })()}
+                  <span className="board">{PLATFORM_LABEL[i.platform]}</span>
+                </div>
+                <div className="p-5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", PLATFORM_STYLE[i.platform])}>
-                    {PLATFORM_LABEL[i.platform]}
-                  </span>
-                  {i.useInPlanning ? <Pill tone="forest">Used in planning</Pill> : null}
+                  {i.useInPlanning ? <Pill tone="success">Used in planning</Pill> : null}
                   <span className="text-xs text-ink-faint">Added by {name(i.addedBy)}</span>
                 </div>
                 <h3 className="mt-3 font-display text-xl font-medium">{i.title ?? i.place ?? `A ${PLATFORM_LABEL[i.platform]} link`}</h3>
@@ -95,7 +103,7 @@ async function Inspiration({ params }: Pick<PageProps<"/trips/[tripId]/inspirati
                   href={i.url}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
-                  className="mt-3 inline-flex items-center gap-1 text-sm text-forest hover:underline"
+                  className="mt-3 inline-flex items-center gap-1 text-sm text-brand hover:underline"
                 >
                   Open on {hostOf(i.url)} <ExternalLink aria-hidden="true" className="size-3.5" />
                   <span className="sr-only">(opens in a new tab)</span>
@@ -111,10 +119,11 @@ async function Inspiration({ params }: Pick<PageProps<"/trips/[tripId]/inspirati
                     useInPlanning={i.useInPlanning}
                   />
                   {itinerary ? (
-                    <Link href={`/trips/${trip.id}/decisions/new?type=add&inspiration=${i.id}`} className="text-sm font-medium text-forest hover:underline">
+                    <Link href={`/trips/${trip.id}/decisions/new?type=add&inspiration=${i.id}`} className="text-sm font-medium text-brand hover:underline">
                       Propose adding to the itinerary
                     </Link>
                   ) : null}
+                </div>
                 </div>
               </article>
             ))

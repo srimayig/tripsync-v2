@@ -7,20 +7,22 @@ export function Container({ className, ...props }: ComponentProps<"div">) {
 
 export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <p className={cn("text-xs font-semibold tracking-[0.18em] text-forest uppercase", className)}>
+    <p className={cn("board font-semibold text-brand", className)}>
       {children}
     </p>
   );
 }
 
-type Tone = "neutral" | "forest" | "ocean" | "terracotta" | "sun";
+/** Status tones. Prefer text + icon over color alone for meaning. */
+export type Tone = "neutral" | "brand" | "success" | "info" | "warning" | "danger";
 
 const tones: Record<Tone, string> = {
-  neutral: "bg-sand text-ink-muted",
-  forest: "bg-forest-soft text-forest-deep",
-  ocean: "bg-ocean-soft text-ocean",
-  terracotta: "bg-terracotta-soft text-terracotta-ink",
-  sun: "bg-sun-soft text-ink",
+  neutral: "bg-mist text-ink-muted",
+  brand: "bg-brand-soft text-brand-deep",
+  success: "bg-success-soft text-success",
+  info: "bg-sky-soft text-sky-ink",
+  warning: "bg-amber-soft text-amber-ink",
+  danger: "bg-coral-soft text-coral-ink",
 };
 
 export function Pill({
@@ -35,7 +37,7 @@ export function Pill({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+        "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium",
         tones[tone],
         className,
       )}
@@ -43,4 +45,9 @@ export function Pill({
       {children}
     </span>
   );
+}
+
+/** Marks illustrative or sample content. Use wherever sample data appears. */
+export function SampleLabel({ children = "Sample", className }: { children?: ReactNode; className?: string }) {
+  return <span className={cn("board inline-flex items-center rounded-sm bg-peach px-1.5 py-0.5 text-ink", className)}>{children}</span>;
 }

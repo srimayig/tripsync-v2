@@ -30,15 +30,15 @@ export function VotePanel({
   const current = vote && vote.isCurrent && vote.status !== "superseded" ? vote : null;
 
   return (
-    <section aria-labelledby="vote-heading" className="rounded-[1.5rem] border border-line bg-white/50 p-6 shadow-soft">
+    <section aria-labelledby="vote-heading" className="rounded-card border border-line bg-paper p-6 shadow-soft">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Vote aria-hidden="true" className="size-5 text-forest" />
+          <Vote aria-hidden="true" className="size-5 text-brand" />
           <h3 id="vote-heading" className="font-display text-2xl font-medium">
             Group vote
           </h3>
           {current ? (
-            <Pill tone={current.status === "open" ? "sun" : "forest"}>{current.status === "open" ? "Open" : "Closed"}</Pill>
+            <Pill tone={current.status === "open" ? "warning" : "success"}>{current.status === "open" ? "Open" : "Closed"}</Pill>
           ) : (
             <Pill>Not started</Pill>
           )}
@@ -103,7 +103,7 @@ function VoteStatus({
           const done = vote.tally.responders.includes(r.userId);
           return (
             <li key={r.userId}>
-              <Pill tone={done ? "forest" : "neutral"}>
+              <Pill tone={done ? "success" : "neutral"}>
                 {r.isMe ? "You" : r.displayName}: {done ? "Voted" : "Waiting"}
               </Pill>
             </li>
@@ -171,7 +171,7 @@ export function VoteOnOption({
           {votes} {votes === 1 ? "vote" : "votes"} so far
         </p>
         {mine ? (
-          <Pill tone="forest">Your vote</Pill>
+          <Pill tone="success">Your vote</Pill>
         ) : (
           <ActionButton action={castVoteAction.bind(null, tripId, current.id, optionId)} variant="primary" pending="Voting…">
             Vote for this
@@ -191,7 +191,7 @@ export function VoteOnOption({
         {votes} {votes === 1 ? "vote" : "votes"}
         {leading ? (leaders.length > 1 ? " · tied for most" : " · most votes") : ""}
       </p>
-      {developed ? <Pill tone="forest">Being developed · the group’s choice</Pill> : null}
+      {developed ? <Pill tone="success">Being developed · the group’s choice</Pill> : null}
       {canDevelop ? (
         <ActionButton action={developOptionAction.bind(null, tripId, optionId)} variant="primary" pending="Selecting…">
           {leaders.length > 1 ? "Break the tie: develop this" : "Develop this option"}

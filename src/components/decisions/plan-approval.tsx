@@ -44,13 +44,13 @@ export function PlanApprovalPanel({
   const blocked = assessment !== null && !assessment.approvable;
 
   return (
-    <section aria-labelledby="approval-heading" className="rounded-[1.5rem] border border-line bg-white/50 p-6 shadow-soft">
+    <section aria-labelledby="approval-heading" className="rounded-card border border-line bg-paper p-6 shadow-soft">
       <div className="flex flex-wrap items-center gap-3">
-        <CheckCircle2 aria-hidden="true" className="size-5 text-forest" />
+        <CheckCircle2 aria-hidden="true" className="size-5 text-brand" />
         <h3 id="approval-heading" className="font-display text-2xl font-medium">
           Group approval
         </h3>
-        <Pill tone={approved ? "forest" : status.state === "changes_requested" ? "terracotta" : "sun"}>
+        <Pill tone={approved ? "success" : status.state === "changes_requested" ? "danger" : "warning"}>
           {approved ? "Approved by everyone" : "Draft · not approved"}
         </Pill>
       </div>
@@ -67,7 +67,7 @@ export function PlanApprovalPanel({
           const a = current.find((x) => x.userId === r.userId);
           return (
             <li key={r.userId}>
-              <Pill tone={a?.response === "approve" ? "forest" : a ? "terracotta" : "neutral"}>
+              <Pill tone={a?.response === "approve" ? "success" : a ? "danger" : "neutral"}>
                 {r.isMe ? "You" : r.displayName}: {a?.response === "approve" ? "Approved" : a ? "Wants changes" : "Waiting"}
               </Pill>
             </li>
@@ -75,14 +75,14 @@ export function PlanApprovalPanel({
         })}
       </ul>
 
-      <div className="mt-5 rounded-2xl border border-line bg-ivory/60 p-4">
-        <p className="text-xs font-semibold tracking-[0.14em] text-forest uppercase">TripSync’s check, just now</p>
+      <div className="mt-5 rounded-2xl border border-line bg-canvas/60 p-4">
+        <p className="board font-semibold text-brand">TripSync’s check, just now</p>
         {assessment ? (
           <div className="mt-3 flex flex-col gap-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <BudgetFitPill fit={assessment.fit} />
               {assessment.completeness === "partial" ? (
-                <span className="text-terracotta-ink">
+                <span className="text-coral-ink">
                   {assessment.unknowns.length} {assessment.unknowns.length === 1 ? "cost is" : "costs are"} unknown, so affordability isn’t confirmed.
                 </span>
               ) : null}
@@ -99,7 +99,7 @@ export function PlanApprovalPanel({
       </div>
 
       {blocked ? (
-        <p className="mt-4 text-sm text-terracotta-ink">This version can’t be approved while it breaks a firm constraint. Propose a change first.</p>
+        <p className="mt-4 text-sm text-coral-ink">This version can’t be approved while it breaks a firm constraint. Propose a change first.</p>
       ) : (
         <div className="mt-5 flex flex-wrap gap-3">
           {mine !== "approve" && assessment ? (

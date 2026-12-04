@@ -22,7 +22,7 @@ export function TripTabs() {
 
   return (
     <nav aria-label="Trip sections" className="-mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
-      <ul className="flex min-w-max gap-1 border-b border-line">
+      <ul className="flex min-w-max gap-1">
         {TABS.map((tab) => {
           const current = tab.segment === active;
           const Icon = tab.icon;
@@ -32,8 +32,8 @@ export function TripTabs() {
                 href={`/trips/${tripId}${tab.href}`}
                 aria-current={current ? "page" : undefined}
                 className={cn(
-                  "relative inline-flex items-center gap-2 px-3.5 py-3 text-sm font-medium transition-colors",
-                  current ? "text-ink" : "text-ink-muted hover:text-ink",
+                  "relative inline-flex items-center gap-2 px-3 py-3.5 text-sm font-medium transition-colors",
+                  current ? "text-brand-deep" : "text-ink-muted hover:text-ink",
                 )}
               >
                 <Icon aria-hidden="true" className="size-4" />
@@ -41,7 +41,7 @@ export function TripTabs() {
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-forest transition-transform duration-300",
+                    "absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-brand transition-transform duration-300",
                     current ? "scale-x-100" : "scale-x-0",
                   )}
                 />
@@ -56,9 +56,9 @@ export function TripTabs() {
 
 export function TripTabsFallback() {
   return (
-    <div aria-hidden="true" className="flex gap-1 border-b border-line py-3">
+    <div aria-hidden="true" className="flex gap-1 overflow-hidden py-3.5">
       {TABS.map((t) => (
-        <span key={t.label} className="px-3.5 text-sm text-ink-faint">
+        <span key={t.label} className="px-3 text-sm whitespace-nowrap text-ink-faint">
           {t.label}
         </span>
       ))}

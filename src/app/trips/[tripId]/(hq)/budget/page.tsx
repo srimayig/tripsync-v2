@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: "Budget" };
 
 export default function BudgetPage({ params }: PageProps<"/trips/[tripId]/budget">) {
   return (
-    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-[1.5rem] bg-sand" />}>
+    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-card bg-mist" />}>
       <Budget params={params} />
     </Suspense>
   );
@@ -77,7 +77,7 @@ async function Budget({ params }: Pick<PageProps<"/trips/[tripId]/budget">, "par
             Shared costs are split evenly. None of this is a live price or a booking.
           </p>
         </div>
-        <div className="rounded-[1.5rem] border border-line bg-white/50 p-6">
+        <div className="rounded-card border border-line bg-paper p-6">
           <PerPerson cents={itinerary.perPersonCents} completeness={itinerary.costCompleteness} />
           <div className="mt-4">
             <BudgetFitPill fit={itinerary.budgetFit} />
@@ -99,7 +99,7 @@ async function Budget({ params }: Pick<PageProps<"/trips/[tripId]/budget">, "par
             <p className="text-xs text-ink-faint">{COST_CATEGORY_LABEL[c.category]}</p>
             <p className="mt-1 font-medium">
               {c.unknown && c.perPersonDollars === 0 ? "Unknown" : formatUsd(c.perPersonDollars * 100)}
-              {c.unknown && c.perPersonDollars > 0 ? <span className="text-xs text-terracotta-ink"> + unknown</span> : null}
+              {c.unknown && c.perPersonDollars > 0 ? <span className="text-xs text-coral-ink"> + unknown</span> : null}
             </p>
           </div>
         ))}
@@ -121,7 +121,7 @@ async function Budget({ params }: Pick<PageProps<"/trips/[tripId]/budget">, "par
           <div className="mt-3 overflow-x-auto">
             <table className="w-full max-w-xl text-left text-sm">
               <caption className="sr-only">Cost changes by category since the getaway estimate</caption>
-              <thead className="text-xs tracking-wide text-ink-faint uppercase">
+              <thead className="board text-ink-faint">
                 <tr>
                   <th scope="col" className="py-2 pr-4 font-medium">Category</th>
                   <th scope="col" className="py-2 pr-4 text-right font-medium">Getaway</th>
@@ -137,7 +137,7 @@ async function Budget({ params }: Pick<PageProps<"/trips/[tripId]/budget">, "par
                     <td className="py-2 pr-4 text-right tabular-nums">{c.after === null ? "Not priced" : formatUsd(c.after * 100)}</td>
                     <td className="py-2 text-right tabular-nums">
                       {formatChange(c.change)}
-                      {c.uncertain ? <span className="block text-xs text-terracotta-ink">includes unknown costs</span> : null}
+                      {c.uncertain ? <span className="block text-xs text-coral-ink">includes unknown costs</span> : null}
                     </td>
                   </tr>
                 ))}

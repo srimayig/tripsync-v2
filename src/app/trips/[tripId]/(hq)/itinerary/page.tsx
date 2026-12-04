@@ -1,4 +1,4 @@
-import { Map } from "lucide-react";
+import { BedDouble, Car, Coffee, type LucideIcon, Map, Mountain, Sparkles, Utensils } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -26,11 +26,14 @@ export const maxDuration = 180;
 
 export default function ItineraryPage({ params }: PageProps<"/trips/[tripId]/itinerary">) {
   return (
-    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-[1.5rem] bg-sand" />}>
+    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-card bg-mist" />}>
       <Itinerary params={params} />
     </Suspense>
   );
 }
+
+/** Item type at a glance. Unknown kinds fall back to a neutral mark. */
+const KIND_ICON: Partial<Record<string, LucideIcon>> = { activity: Mountain, meal: Utensils, travel: Car, stay: BedDouble, free_time: Coffee };
 
 const SLOT_LABEL: Record<ItineraryItemView["slot"], string> = {
   travel: "Travel",
@@ -94,11 +97,11 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
           {selection ? (
             <p className="mt-3 text-ink-muted">
               Developing{" "}
-              <Link href={`/trips/${trip.id}/getaways/${selection.optionId}`} className="text-forest hover:underline">
+              <Link href={`/trips/${trip.id}/getaways/${selection.optionId}`} className="text-brand hover:underline">
                 {selection.title}
               </Link>
               . This is a draft until every traveler approves it in{" "}
-              <Link href={`/trips/${trip.id}/decisions`} className="text-forest hover:underline">
+              <Link href={`/trips/${trip.id}/decisions`} className="text-brand hover:underline">
                 Decisions
               </Link>
               .
@@ -140,22 +143,28 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
                 const items = itinerary.items.filter((i) => i.day === d.day);
                 return (
                   <section key={d.day} aria-labelledby={`day-${d.day}`}>
-                    <div className="flex items-baseline gap-3 border-b border-line pb-2">
-                      <h3 id={`day-${d.day}`} className="font-display text-2xl font-medium">
-                        Day {d.day}
-                      </h3>
-                      <p className="text-sm text-ink-muted">
-                        {d.date ? `${formatCalendarDate(d.date)} · ` : ""}
-                        {d.theme}
-                      </p>
+                    <div className="flex items-center gap-4">
+                      <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-lg bg-midnight font-mono text-2xl text-white">
+                        {String(d.day).padStart(2, "0")}
+                      </span>
+                      <div className="min-w-0">
+                        <h3 id={`day-${d.day}`} className="font-display text-2xl leading-tight font-medium">
+                          Day {d.day}
+                          {d.theme ? <span className="text-ink-muted italic"> · {d.theme}</span> : null}
+                        </h3>
+                        {d.date ? <p className="board mt-1 text-ink-faint">{formatCalendarDate(d.date)}</p> : null}
+                      </div>
                     </div>
-                    <ol className="mt-4 flex flex-col gap-4">
-                      {items.map((i) => (
-                        <li key={i.position} className="grid grid-cols-[6rem_1fr] gap-4 text-sm">
-                          <span className="pt-0.5 text-xs font-medium tracking-wide text-ink-faint uppercase">
-                            {SLOT_LABEL[i.slot]}
+                    <ol className="mt-5 ml-7 flex flex-col gap-5 border-l-2 border-brand-soft pl-6">
+                      {items.map((i) => {
+                        const KindIcon = KIND_ICON[i.kind] ?? Sparkles;
+                        return (
+                        <li key={i.position} className="relative text-sm">
+                          <span aria-hidden="true" className="absolute top-0 -left-[2.3rem] grid size-7 place-items-center rounded-full border-2 border-brand-soft bg-paper text-brand">
+                            <KindIcon className="size-3.5" />
                           </span>
-                          <div>
+                          <span className="board text-ink-faint">{SLOT_LABEL[i.slot]}</span>
+                          <div className="mt-0.5">
                             <p className="font-medium text-ink">
                               {i.title}
                               <Refs refs={i.sourceRefs} sources={itinerary.sources} />
@@ -172,7 +181,7 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
                               </p>
                             ) : null}
                             <p className="mt-1 flex gap-3 text-xs">
-                              <Link href={`${propose}?type=replace&day=${i.day}&position=${i.position}`} className="text-forest hover:underline">
+                              <Link href={`${propose}?type=replace&day=${i.day}&position=${i.position}`} className="text-brand hover:underline">
                                 Propose a replacement<span className="sr-only"> for {i.title}</span>
                               </Link>
                               <Link href={`${propose}?type=remove&day=${i.day}&position=${i.position}`} className="text-ink-muted hover:underline">
@@ -181,9 +190,10 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
                             </p>
                           </div>
                         </li>
-                      ))}
+                        );
+                      })}
                     </ol>
-                    <Link href={`${propose}?type=add&day=${d.day}`} className="mt-3 inline-block text-sm text-forest hover:underline">
+                    <Link href={`${propose}?type=add&day=${d.day}`} className="mt-3 inline-block text-sm text-brand hover:underline">
                       + Propose adding something to day {d.day}
                     </Link>
                   </section>
@@ -196,18 +206,18 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[tripId]/itinerary">
             </div>
 
             <aside className="flex flex-col gap-10">
-              <div className="rounded-[1.5rem] border border-line bg-white/50 p-6">
+              <div className="rounded-card border border-line bg-paper p-6">
                 <PerPerson cents={itinerary.perPersonCents} completeness={itinerary.costCompleteness} />
                 <div className="mt-4">
                   <BudgetFitPill fit={itinerary.budgetFit} />
                 </div>
                 <Link
                   href={`/trips/${trip.id}/budget`}
-                  className="mt-4 inline-block text-sm text-forest hover:underline"
+                  className="mt-4 inline-block text-sm text-brand hover:underline"
                 >
                   See the cost breakdown
                 </Link>
-                <Link href={`${propose}?type=cost`} className="mt-2 block text-sm text-forest hover:underline">
+                <Link href={`${propose}?type=cost`} className="mt-2 block text-sm text-brand hover:underline">
                   Propose a different estimate
                 </Link>
               </div>

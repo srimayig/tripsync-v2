@@ -60,14 +60,14 @@ export function InvitePanel({
   }
 
   return (
-    <div className="rounded-[1.5rem] bg-forest-deep p-6 text-ivory sm:p-8">
+    <div className="rounded-card bg-brand-deep p-6 text-canvas sm:p-8">
       <div className="flex items-center gap-3">
-        <span className="grid size-10 place-items-center rounded-full bg-ivory/10">
-          <Link2 aria-hidden="true" className="size-5 text-sun" />
+        <span className="grid size-10 place-items-center rounded-full bg-canvas/10">
+          <Link2 aria-hidden="true" className="size-5 text-amber" />
         </span>
         <div>
           <h2 className="font-display text-2xl font-medium">Invite your group</h2>
-          <p className="text-sm text-ivory/70">Anyone with the link can join after signing in.</p>
+          <p className="text-sm text-canvas/70">Anyone with the link can join after signing in.</p>
         </div>
       </div>
 
@@ -88,7 +88,7 @@ export function InvitePanel({
               readOnly
               value={inviteUrl}
               onFocus={(e) => e.currentTarget.select()}
-              className={cn(inputClasses, "border-ivory/20 bg-ivory/10 font-mono text-sm text-ivory focus:bg-ivory/15")}
+              className={cn(inputClasses, "border-canvas/20 bg-canvas/10 font-mono text-sm text-canvas focus:bg-canvas/15")}
             />
             <Button variant="inverse" onClick={copy} className="h-auto shrink-0 py-3">
               {copied ? <Check aria-hidden="true" className="size-4" /> : <Copy aria-hidden="true" className="size-4" />}
@@ -101,7 +101,7 @@ export function InvitePanel({
               </Button>
             ) : null}
           </div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-ivory/60">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-canvas/60">
             <span>
               {expiresAt ? (
                 <>
@@ -113,7 +113,7 @@ export function InvitePanel({
               type="button"
               onClick={() => run(() => resetInviteAction(tripId))}
               disabled={pending}
-              className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-ivory/80 underline-offset-4 hover:text-ivory hover:underline disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-canvas/80 underline-offset-4 hover:text-canvas hover:underline disabled:opacity-50"
             >
               {pending ? (
                 <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />

@@ -73,11 +73,12 @@ async function Overview({
           {primary ? (
             <Link
               href={primary.href}
-              className="group mt-4 flex items-center justify-between gap-6 rounded-[1.5rem] bg-forest p-6 text-ivory shadow-soft transition-all duration-300 hover:bg-forest-deep hover:shadow-lift sm:p-8"
+              className="group mt-4 flex items-center justify-between gap-6 rounded-card bg-brand p-6 text-white shadow-soft transition-all duration-300 hover:bg-brand-deep hover:shadow-lift sm:p-8"
             >
               <span>
-                <span className="block font-display text-2xl font-medium sm:text-3xl">{primary.title}</span>
-                <span className="mt-2 block text-ivory/75">{primary.detail}</span>
+                <span className="board block text-white/70">Next step</span>
+                <span className="mt-2 block font-display text-2xl font-medium sm:text-3xl">{primary.title}</span>
+                <span className="mt-2 block text-white/80">{primary.detail}</span>
               </span>
               <ArrowRight
                 aria-hidden="true"
@@ -105,9 +106,9 @@ async function Overview({
         </div>
 
         {/* Readiness */}
-        <div>
+        <div className="rounded-card border border-line bg-paper p-6 sm:p-7">
           <Eyebrow>Group readiness</Eyebrow>
-          <p className="mt-4 font-display text-5xl font-medium">
+          <p className="mt-4 font-mono text-5xl tabular-nums">
             {submitted}
             <span className="text-2xl text-ink-faint">/{expected}</span>
           </p>
@@ -118,7 +119,7 @@ async function Overview({
                 key={i}
                 className={cn(
                   "h-2 flex-1 rounded-full",
-                  i < submitted ? "bg-forest" : i < roster.length ? "bg-sun" : "bg-linen",
+                  i < submitted ? "bg-brand" : i < roster.length ? "bg-amber" : "bg-haze",
                 )}
               />
             ))}
@@ -139,8 +140,8 @@ async function Overview({
                   <span
                     className={cn(
                       "grid size-6 place-items-center rounded-full border-2",
-                      done && "border-forest bg-forest text-ivory",
-                      current && "border-forest text-forest",
+                      done && "border-brand bg-brand text-white",
+                      current && "border-brand text-brand",
                       !done && !current && "border-line text-ink-faint",
                     )}
                   >
@@ -178,8 +179,8 @@ async function Overview({
 function OverviewSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading trip overview" className="grid gap-10 lg:grid-cols-[1.3fr_1fr]">
-      <div className="h-40 animate-pulse rounded-[1.5rem] bg-sand" />
-      <div className="h-40 animate-pulse rounded-[1.5rem] bg-sand/70" />
+      <div className="h-40 animate-pulse rounded-card bg-mist" />
+      <div className="h-40 animate-pulse rounded-card bg-mist/70" />
     </div>
   );
 }

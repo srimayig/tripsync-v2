@@ -166,9 +166,9 @@ export function CheckInWizard({
   const View = isReview ? null : VIEWS[step.id];
 
   return (
-    <div className="min-h-[calc(100dvh-4rem)] bg-ivory">
+    <div className="min-h-[calc(100dvh-4rem)] bg-canvas">
       {/* Progress */}
-      <div className="sticky top-16 z-30 border-b border-line/60 bg-ivory/90 backdrop-blur">
+      <div className="sticky top-16 z-30 border-b border-line/60 bg-canvas/90 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center gap-4 px-5 py-3 sm:px-8">
           <Link
             href={`/trips/${trip.id}`}
@@ -186,9 +186,9 @@ export function CheckInWizard({
                   <span className="sr-only">
                     {c.label}: {i < chapterIndex ? "done" : i === chapterIndex ? "current" : "upcoming"}
                   </span>
-                  <span aria-hidden="true" className="block h-1.5 overflow-hidden rounded-full bg-linen">
+                  <span aria-hidden="true" className="block h-1.5 overflow-hidden rounded-full bg-haze">
                     <span
-                      className="block h-full rounded-full bg-forest transition-[width] duration-500 ease-out-soft"
+                      className="block h-full rounded-full bg-brand transition-[width] duration-500 ease-out-soft"
                       style={{ width: `${Math.min(1, fill) * 100}%` }}
                     />
                   </span>
@@ -201,7 +201,7 @@ export function CheckInWizard({
       </div>
 
       <form onSubmit={onContinue} noValidate className="mx-auto max-w-3xl px-5 pt-10 pb-40 sm:px-8 md:pt-14">
-        <p className="text-xs font-semibold tracking-[0.18em] text-terracotta-ink uppercase">
+        <p className="board font-semibold text-coral-ink">
           {CHAPTERS[chapterIndex].label}
           <span className="text-ink-faint">
             {" "}
@@ -248,7 +248,7 @@ export function CheckInWizard({
         ) : null}
 
         {/* Navigation */}
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line/60 bg-ivory/95 backdrop-blur">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line/60 bg-canvas/95 backdrop-blur">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-5 py-4 sm:px-8">
             <Button
               variant="ghost"
@@ -289,7 +289,7 @@ function SaveIndicator({ state }: { state: SaveState }) {
           <CloudCheck aria-hidden="true" className="size-3.5" /> Saved
         </>
       ) : state === "error" ? (
-        <span className="flex items-center gap-1.5 text-terracotta-ink">
+        <span className="flex items-center gap-1.5 text-coral-ink">
           <CloudOff aria-hidden="true" className="size-3.5" /> Not saved
         </span>
       ) : null}
@@ -322,7 +322,7 @@ function Review({
             <button
               type="button"
               onClick={() => onEdit(s.id)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-forest hover:bg-forest-soft"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-brand hover:bg-brand-soft"
             >
               <Pencil aria-hidden="true" className="size-3.5" />
               Edit<span className="sr-only"> {STEP_COPY[s.id].title(trip)}</span>
@@ -331,12 +331,12 @@ function Review({
         ))}
       </dl>
 
-      <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-sand/70 p-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-forest">
+      <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-mist/70 p-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand">
         <input
           type="checkbox"
           checked={form.rememberPreferences}
           onChange={(e) => update("rememberPreferences", e.target.checked)}
-          className="mt-1 size-4 accent-forest"
+          className="mt-1 size-4 accent-brand"
         />
         <span>
           <span className="block font-medium">Remember my travel style for next time</span>

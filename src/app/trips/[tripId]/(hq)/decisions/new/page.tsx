@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Propose a change" };
 
 export default function NewProposalPage(props: PageProps<"/trips/[tripId]/decisions/new">) {
   return (
-    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-[1.5rem] bg-sand" />}>
+    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-card bg-mist" />}>
       <NewProposal {...props} />
     </Suspense>
   );
@@ -47,7 +47,7 @@ async function NewProposal({ params, searchParams }: PageProps<"/trips/[tripId]/
         <p className="mt-3 text-ink-muted">
           Against version {itinerary.version} of the plan. TripSync checks your proposal privately against everyone’s
           budgets and needs, then the group decides.{" "}
-          <Link href={`/trips/${trip.id}/decisions`} className="text-forest hover:underline">
+          <Link href={`/trips/${trip.id}/decisions`} className="text-brand hover:underline">
             Back to decisions
           </Link>
         </p>

@@ -15,10 +15,10 @@ import { Impact, STATUS_COPY } from "./impact";
 import { RespondToProposal } from "./respond";
 import { AlternativesButton } from "./alternatives-button";
 
-const STATUS_PILL: Record<ProposalView["status"], { label: string; tone: "neutral" | "forest" | "ocean" | "terracotta" | "sun" }> = {
-  suggested: { label: "AI suggestion · not proposed", tone: "ocean" },
-  open: { label: "Proposed · awaiting approval", tone: "sun" },
-  applied: { label: "Applied to the plan", tone: "forest" },
+const STATUS_PILL: Record<ProposalView["status"], { label: string; tone: "neutral" | "success" | "info" | "danger" | "warning" }> = {
+  suggested: { label: "AI suggestion · not proposed", tone: "info" },
+  open: { label: "Proposed · awaiting approval", tone: "warning" },
+  applied: { label: "Applied to the plan", tone: "success" },
   rejected: { label: "Not adopted", tone: "neutral" },
   withdrawn: { label: "Withdrawn", tone: "neutral" },
   superseded: { label: "Out of date", tone: "neutral" },
@@ -57,14 +57,14 @@ export function ProposalCard({
   const status = STATUS_PILL[p.status];
 
   return (
-    <article className="rounded-[1.5rem] border border-line bg-white/50 p-6 shadow-soft" aria-labelledby={`p-${p.id}`}>
+    <article className="rounded-card border border-line bg-paper p-6 shadow-soft" aria-labelledby={`p-${p.id}`}>
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone={status.tone}>{status.label}</Pill>
         {evaluation && (open || p.status === "suggested") ? (
           <Pill tone={STATUS_COPY[evaluation.status].tone}>{STATUS_COPY[evaluation.status].label}</Pill>
         ) : null}
         {p.origin === "ai_alternative" ? (
-          <Pill tone="ocean">
+          <Pill tone="info">
             <Sparkles aria-hidden="true" className="size-3" /> AI-generated
           </Pill>
         ) : null}
@@ -92,13 +92,13 @@ export function ProposalCard({
       ) : null}
 
       {(open || p.status === "suggested") && live?.state === "stale" ? (
-        <p className="mt-4 text-sm text-terracotta-ink">The plan changed since this was written, so it can’t be applied.</p>
+        <p className="mt-4 text-sm text-coral-ink">The plan changed since this was written, so it can’t be applied.</p>
       ) : null}
-      {live?.state === "invalid" ? <p className="mt-4 text-sm text-terracotta-ink">{live.message}</p> : null}
+      {live?.state === "invalid" ? <p className="mt-4 text-sm text-coral-ink">{live.message}</p> : null}
 
       {evaluation && (open || p.status === "suggested") ? (
-        <div className="mt-6 rounded-2xl border border-line bg-ivory/60 p-5">
-          <p className="mb-4 text-xs font-semibold tracking-[0.14em] text-forest uppercase">
+        <div className="mt-6 rounded-2xl border border-line bg-canvas/60 p-5">
+          <p className="board mb-4 font-semibold text-brand">
             Impact on the group {isLive ? "· checked just now" : "· when proposed"}
           </p>
           <Impact evaluation={evaluation} />
@@ -115,7 +115,7 @@ export function ProposalCard({
               const r = p.responses.find((x) => x.userId === m.userId);
               return (
                 <li key={m.userId}>
-                  <Pill tone={r?.response === "approve" ? "forest" : r ? "sun" : "neutral"}>
+                  <Pill tone={r?.response === "approve" ? "success" : r ? "warning" : "neutral"}>
                     {m.isMe ? "You" : m.displayName}: {r ? RESPONSE_LABEL[r.response] : "Waiting"}
                   </Pill>
                 </li>
@@ -180,7 +180,7 @@ export function ProposalCard({
       ) : null}
 
       {suggestions.length > 0 ? (
-        <div className="mt-6 flex flex-col gap-4 border-l-2 border-ocean/30 pl-4 sm:pl-6">
+        <div className="mt-6 flex flex-col gap-4 border-l-2 border-sky-ink/30 pl-4 sm:pl-6">
           {suggestions.map((s) => (
             <ProposalCard
               key={s.id}

@@ -1,4 +1,4 @@
-import { ExternalLink, ListTodo } from "lucide-react";
+import { BedDouble, Car, ExternalLink, ListTodo, Ticket } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Bookings & Tasks" };
 
 export default function TasksPage({ params }: PageProps<"/trips/[tripId]/tasks">) {
   return (
-    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-[1.5rem] bg-sand" />}>
+    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-card bg-mist" />}>
       <Tasks params={params} />
     </Suspense>
   );
@@ -26,9 +26,9 @@ export default function TasksPage({ params }: PageProps<"/trips/[tripId]/tasks">
 const CATEGORY_LABEL = { lodging: "Lodging", transport: "Transport", activity: "Activity", other: "Other" } as const;
 const STATUS = {
   todo: { label: "To do", tone: "neutral" },
-  in_progress: { label: "In progress", tone: "sun" },
-  booked: { label: "Booked by a traveler", tone: "ocean" },
-  done: { label: "Done", tone: "forest" },
+  in_progress: { label: "In progress", tone: "warning" },
+  booked: { label: "Booked by a traveler", tone: "info" },
+  done: { label: "Done", tone: "success" },
 } as const;
 
 async function Tasks({ params }: Pick<PageProps<"/trips/[tripId]/tasks">, "params">) {
@@ -79,11 +79,11 @@ async function Tasks({ params }: Pick<PageProps<"/trips/[tripId]/tasks">, "param
             <p className="text-sm text-ink-muted">No tasks yet. Add what needs booking, like lodging or transport.</p>
           )}
           {tasks.map((t) => (
-            <article key={t.id} className="rounded-[1.5rem] border border-line bg-white/50 p-5 shadow-soft">
+            <article key={t.id} className="grid overflow-hidden rounded-card border border-line bg-paper shadow-soft sm:grid-cols-[1fr_7.5rem]">
+              <div className="min-w-0 p-5">
               <div className="flex flex-wrap items-center gap-2">
-                <Pill>{CATEGORY_LABEL[t.category]}</Pill>
                 <Pill tone={STATUS[t.status].tone}>{STATUS[t.status].label}</Pill>
-                {t.needsVerification && (t.status === "booked" || t.reportedCents !== null) ? <Pill tone="sun">Not yet confirmed</Pill> : null}
+                {t.needsVerification && (t.status === "booked" || t.reportedCents !== null) ? <Pill tone="warning">Not yet confirmed</Pill> : null}
               </div>
               <h3 className="mt-3 font-display text-xl font-medium">{t.title}</h3>
               <p className="text-sm text-ink-muted">
@@ -92,7 +92,7 @@ async function Tasks({ params }: Pick<PageProps<"/trips/[tripId]/tasks">, "param
               </p>
               {t.note ? <p className="mt-2 text-sm text-ink">{t.note}</p> : null}
               {t.link ? (
-                <a href={t.link} target="_blank" rel="noopener noreferrer nofollow" className="mt-2 inline-flex items-center gap-1 text-sm text-forest hover:underline">
+                <a href={t.link} target="_blank" rel="noopener noreferrer nofollow" className="mt-2 inline-flex items-center gap-1 text-sm text-brand hover:underline">
                   Link added by a traveler <ExternalLink aria-hidden="true" className="size-3.5" />
                   <span className="sr-only">(opens in a new tab)</span>
                 </a>
@@ -107,10 +107,28 @@ async function Tasks({ params }: Pick<PageProps<"/trips/[tripId]/tasks">, "param
                   canRemove={t.createdBy === user.id || isOrganizer}
                 />
               </div>
+              </div>
+              {/* Boarding-pass stub: what kind of booking, and whether anything is confirmed. */}
+              <TaskStub category={t.category} status={t.status} unconfirmed={t.needsVerification && (t.status === "booked" || t.reportedCents !== null)} />
             </article>
           ))}
         </section>
       </div>
+    </div>
+  );
+}
+
+const CATEGORY_ICON = { lodging: BedDouble, transport: Car, activity: Ticket, other: ListTodo } as const;
+
+function TaskStub({ category, status, unconfirmed }: { category: keyof typeof CATEGORY_ICON; status: keyof typeof STATUS; unconfirmed: boolean }) {
+  const Icon = CATEGORY_ICON[category];
+  return (
+    <div className="relative flex items-center justify-between gap-3 border-t-2 border-dashed border-line bg-midnight px-5 py-3 text-white sm:flex-col sm:justify-center sm:border-t-0 sm:border-l-2 sm:py-5 sm:text-center">
+      <span aria-hidden="true" className="absolute -top-3 -left-3 hidden size-6 rounded-full bg-canvas sm:block" />
+      <span aria-hidden="true" className="absolute -bottom-3 -left-3 hidden size-6 rounded-full bg-canvas sm:block" />
+      <Icon aria-hidden="true" className="size-6 text-lilac" />
+      <span className="board text-white/80">{CATEGORY_LABEL[category]}</span>
+      <span className="board text-[0.6rem] text-white/55">{status === "done" ? "Done" : unconfirmed ? "Self-reported" : status === "booked" ? "Reported" : "Not booked"}</span>
     </div>
   );
 }

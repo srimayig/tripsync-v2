@@ -170,12 +170,12 @@ export function ProposalForm({
   const itemLabel = (i: PlanState["items"][number]) => `Day ${i.day} · ${SLOT_LABEL[i.slot]} · ${i.title}`;
 
   return (
-    <div className="flex flex-col gap-8 rounded-[1.5rem] border border-line bg-white/50 p-6 shadow-soft sm:p-8">
+    <div className="flex flex-col gap-8 rounded-card border border-line bg-paper p-6 shadow-soft sm:p-8">
       <fieldset>
         <legend className="text-sm font-medium text-ink">What kind of change?</legend>
         <div className="mt-3 flex flex-wrap gap-2">
           {(Object.keys(MODE_LABEL) as FormMode[]).map((m) => (
-            <label key={m} className={`cursor-pointer rounded-full border px-4 py-2 text-sm ${mode === m ? "border-forest bg-forest text-ivory" : "border-line text-ink"}`}>
+            <label key={m} className={`cursor-pointer rounded-full border px-4 py-2 text-sm ${mode === m ? "border-brand bg-brand text-canvas" : "border-line text-ink"}`}>
               <input type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} className="sr-only" />
               {MODE_LABEL[m]}
             </label>
@@ -274,7 +274,7 @@ export function ProposalForm({
       <fieldset className="flex flex-col gap-4 border-t border-line pt-6">
         {mode !== "cost" ? (
           <label className="flex items-center gap-3 text-sm font-medium text-ink">
-            <input type="checkbox" checked={withCost} onChange={(e) => setWithCost(e.target.checked)} className="size-4 accent-forest" />
+            <input type="checkbox" checked={withCost} onChange={(e) => setWithCost(e.target.checked)} className="size-4 accent-brand" />
             This changes a cost estimate
           </label>
         ) : (
@@ -294,7 +294,7 @@ export function ProposalForm({
             </Field>
             {replacing ? (
               <label className="flex items-center gap-3 text-sm text-ink">
-                <input type="checkbox" checked={removeCost} onChange={(e) => setRemoveCost(e.target.checked)} className="size-4 accent-forest" />
+                <input type="checkbox" checked={removeCost} onChange={(e) => setRemoveCost(e.target.checked)} className="size-4 accent-brand" />
                 Remove this cost line instead
               </label>
             ) : null}

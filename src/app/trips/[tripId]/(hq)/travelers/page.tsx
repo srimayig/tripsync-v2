@@ -13,15 +13,15 @@ import { InvitePanel } from "./invite-panel";
 
 export const metadata: Metadata = { title: "Travelers" };
 
-const CHECKIN: Record<CheckinStatus, { label: string; tone: "forest" | "sun" | "neutral" }> = {
-  submitted: { label: "Checked in", tone: "forest" },
-  draft: { label: "In progress", tone: "sun" },
+const CHECKIN: Record<CheckinStatus, { label: string; tone: "success" | "warning" | "neutral" }> = {
+  submitted: { label: "Checked in", tone: "success" },
+  draft: { label: "In progress", tone: "warning" },
   not_started: { label: "Not started", tone: "neutral" },
 };
 
 export default function TravelersPage({ params }: PageProps<"/trips/[tripId]/travelers">) {
   return (
-    <Suspense fallback={<div className="h-64 animate-pulse rounded-[1.5rem] bg-sand" />}>
+    <Suspense fallback={<div className="h-64 animate-pulse rounded-card bg-mist" />}>
       <Travelers params={params} />
     </Suspense>
   );
@@ -70,7 +70,7 @@ async function Travelers({ params }: { params: PageProps<"/trips/[tripId]/travel
             <li key={r.userId} className="flex items-center gap-4 py-4">
               <span
                 aria-hidden="true"
-                className="grid size-11 shrink-0 place-items-center rounded-full bg-forest-soft font-display text-lg font-medium text-forest-deep"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-soft font-display text-lg font-medium text-brand-deep"
               >
                 {r.displayName.trim().charAt(0).toUpperCase() || "?"}
               </span>
@@ -90,7 +90,7 @@ async function Travelers({ params }: { params: PageProps<"/trips/[tripId]/travel
         </ul>
 
         <p className="mt-6 flex items-start gap-2 text-sm text-ink-muted">
-          <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-forest" />
+          <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand" />
           Budgets, dietary and accessibility details are never shown here, even to the organizer.
         </p>
       </section>
@@ -104,7 +104,7 @@ async function Travelers({ params }: { params: PageProps<"/trips/[tripId]/travel
             expiresAt={invitation?.expiresAt ?? null}
           />
         ) : (
-          <div className="rounded-[1.5rem] bg-sand p-6 sm:p-8">
+          <div className="rounded-card bg-mist p-6 sm:p-8">
             <h2 className="font-display text-2xl font-medium">Know someone who should come?</h2>
             <p className="mt-2 text-ink-muted">
               Ask {organizer?.displayName ?? "the organizer"} for the invite link. Only organizers can share it.

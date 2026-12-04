@@ -21,8 +21,10 @@ Flagship: **Trip HQ** with continuous group constraint reconciliation.
   summaries say whether a plan fits, not whose limit it hit. Never silently override a hard
   constraint.
 - **Graceful without AI.** Non-AI features must keep working when no AI provider is configured.
-- **Focus.** Deferred features (Discover, Community, My World, Memories, booking/payments,
-  on-trip concierge) stay as "Coming soon". Prefer one working end-to-end flow over breadth.
+- **Focus.** Community Hub (`/community`) and My World (`/my-world`) are interactive *previews*
+  built on typed sample data (`src/content/samples`): clearly labeled, no backend, preview state in
+  localStorage only. Booking/payments and the on-trip concierge stay "Coming later". Prefer one
+  working end-to-end flow over breadth.
 
 ## Engineering
 
@@ -81,9 +83,12 @@ Flagship: **Trip HQ** with continuous group constraint reconciliation.
   `<Suspense>`; pages are a static shell + streamed content.
 - Secrets (service-role key, AI keys) are server-only: never `NEXT_PUBLIC_`, import
   `server-only` in modules that use them. Authorize on the server even with RLS.
-- Design tokens live in `src/app/globals.css` (`@theme`). Use them, not raw hex. Warm ivory,
-  forest/ocean greens, sparse terracotta/sun accents, Fraunces display + Inter body. Respect
-  reduced motion; keep navigation minimal.
+- Design tokens live in `src/app/globals.css` (`@theme`). Use them, not raw hex. Brand "Every trip,
+  in sync.": aviation-inspired midnight navy, lavender brand, sky blue and warm peach on a
+  lavender-white canvas; semantic status tokens (success/amber/coral). Fraunces display (italic
+  sparingly) + Inter body; the `board` utility is the departure-board label. Sample content always
+  carries `SampleLabel`. Photos come only from the eye-verified `LIBRARY` in `src/content/photos.ts`.
+  Respect reduced motion; keep navigation minimal.
 - Don't add dependencies or infrastructure without a clear need.
 
 ## Commands

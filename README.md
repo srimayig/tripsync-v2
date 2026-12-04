@@ -41,11 +41,15 @@ src/
     plan/              create a trip
     trips/             my trips; [tripId]/(hq)/ Trip HQ tabs; [tripId]/check-in/ the quiz
     invite/[token]/    invitation preview + join
+    account/           signed-in account page
+    community/         Community Hub: interactive preview (sample data)
+    my-world/          My World passport, map and albums: interactive preview (sample data)
   components/
     ui/                design-system primitives (Button, Container, Pill…)
     layout/            header, footer, logo
     landing/           landing page sections
-  content/             static content (photo registry)
+    community/, my-world/, preview/   preview UIs (filtering, drawer, map, gallery, localStorage set)
+  content/             photo library (eye-verified Unsplash ids) and samples/ (typed sample data + tests)
   components/check-in/ adaptive check-in wizard and controls
   components/trip-hq/  Group Sync panel, empty states
   components/planning/ getaway cards, cost tables, checks, sources, planning buttons
@@ -138,3 +142,20 @@ Reusable traveler preferences (dates, budgets and departure city are asked per t
 from the check-in: "Remember my travel style for next time" saves them privately and prefills the next check-in.
 
 Budget privacy, its mitigations and the inference risks that remain: [`docs/budget-privacy.md`](./docs/budget-privacy.md).
+
+## Brand and previews (Milestone 5)
+
+**Every trip, in sync.** The AI travel concierge that gets the whole group to yes. Pillars: know every
+traveller; vote, book, go; always a plan B. Tokens and rationale: `src/app/globals.css`.
+
+- **Real:** landing, sign-in, My Trips dashboard (check-ins and proposals awaiting you come from real
+  data), Account, trip creation, check-in, and every Trip HQ tab.
+- **Preview (sample data, labeled):** Community Hub (category filter, search, detail drawer, saved ideas
+  in localStorage) and My World (zoomable Natural Earth map, passport stats and stamps derived from
+  the sample trips, albums with a keyboard-accessible viewer, wishlist). "Make it yours" opens the real
+  new-trip form via `/plan?from=<sample id>`, which accepts only known sample ids and prefills only the
+  destination. Nothing is created until the user submits.
+- **Map:** `d3-geo` + `topojson-client` + `world-atlas` (all ISC; shapes from Natural Earth, public
+  domain). Bundled with the page, so there is no map service, API key or network call.
+- **Photos:** Unsplash (Unsplash License) via `images.unsplash.com`; each id was checked by eye, and alt
+  text describes only what is visible. Sample photos are never presented as users' own.

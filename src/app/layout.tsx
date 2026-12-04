@@ -12,23 +12,24 @@ const inter = Inter({
 const fraunces = Fraunces({
   variable: "--font-fraunces",
   subsets: ["latin"],
+  style: ["normal", "italic"],
   axes: ["opsz", "SOFT"],
 });
 
 export const metadata: Metadata = {
   title: {
-    default: "TripSync — Affordable group escapes, planned together",
+    default: "TripSync — Every trip, in sync.",
     template: "%s · TripSync",
   },
   description:
-    "Everyone checks in privately. TripSync reconciles budgets, dates and must-haves into one getaway your whole group can actually afford.",
+    "The AI travel concierge that gets the whole group to yes. Everyone checks in privately; TripSync reconciles budgets, dates and must-haves, and the group votes and approves together.",
   metadataBase: process.env.NEXT_PUBLIC_SITE_URL
     ? new URL(process.env.NEXT_PUBLIC_SITE_URL)
     : undefined,
 };
 
 export const viewport: Viewport = {
-  themeColor: "#faf6ee",
+  themeColor: "#11132d",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -37,7 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-forest focus:px-4 focus:py-2 focus:text-ivory"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-brand focus:px-4 focus:py-2 focus:text-white"
         >
           Skip to content
         </a>

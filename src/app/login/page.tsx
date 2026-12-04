@@ -21,10 +21,13 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           sizes="50vw"
           className="object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-forest-deep/70 via-transparent" aria-hidden="true" />
-        <p className="absolute right-10 bottom-10 left-10 font-display text-3xl leading-snug text-ivory">
-          One getaway your whole group can actually afford.
-        </p>
+        <div className="absolute inset-0 bg-gradient-to-t from-midnight/80 via-transparent" aria-hidden="true" />
+        <div className="absolute right-10 bottom-10 left-10 text-white">
+          <p className="font-display text-4xl leading-tight">
+            Every trip, <em className="text-peach italic">in sync.</em>
+          </p>
+          <p className="mt-2 text-white/80">The AI travel concierge that gets the whole group to yes.</p>
+        </div>
       </div>
       <div className="flex items-center justify-center px-5 py-12 sm:px-8">
         <div className="w-full max-w-sm">

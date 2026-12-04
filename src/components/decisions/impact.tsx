@@ -18,14 +18,14 @@ function delta(before: number, after: number) {
 }
 
 const SEVERITY = {
-  blocking: { icon: XCircle, label: "Blocks this change", className: "text-terracotta-ink" },
+  blocking: { icon: XCircle, label: "Blocks this change", className: "text-coral-ink" },
   warning: { icon: AlertTriangle, label: "Needs attention", className: "text-ink" },
-  info: { icon: Info, label: "Note", className: "text-ocean" },
+  info: { icon: Info, label: "Note", className: "text-sky-ink" },
 } as const;
 
 export function ConflictList({ conflicts }: { conflicts: Conflict[] }) {
   if (conflicts.length === 0) {
-    return <p className="text-sm text-forest-deep">No conflicts with anyone’s constraints were found (based on estimates).</p>;
+    return <p className="text-sm text-brand-deep">No conflicts with anyone’s constraints were found (based on estimates).</p>;
   }
   return (
     <ul className="flex flex-col gap-3">
@@ -49,10 +49,10 @@ export function ConflictList({ conflicts }: { conflicts: Conflict[] }) {
   );
 }
 
-export const STATUS_COPY: Record<Evaluation["status"], { label: string; tone: "forest" | "sun" | "terracotta" }> = {
-  compatible: { label: "Works with everyone’s constraints", tone: "forest" },
-  needs_attention: { label: "Works, with things to check", tone: "sun" },
-  conflict: { label: "Conflicts with a firm constraint", tone: "terracotta" },
+export const STATUS_COPY: Record<Evaluation["status"], { label: string; tone: "success" | "warning" | "danger" }> = {
+  compatible: { label: "Works with everyone’s constraints", tone: "success" },
+  needs_attention: { label: "Works, with things to check", tone: "warning" },
+  conflict: { label: "Conflicts with a firm constraint", tone: "danger" },
 };
 
 export function Impact({ evaluation: e }: { evaluation: Evaluation }) {
@@ -81,7 +81,7 @@ export function Impact({ evaluation: e }: { evaluation: Evaluation }) {
       <div className="flex flex-wrap items-center gap-2">
         <BudgetFitPill fit={e.after.fit} />
         {e.after.completeness === "partial" ? (
-          <span className="text-xs text-terracotta-ink">Some costs unknown: not all-in yet.</span>
+          <span className="text-xs text-coral-ink">Some costs unknown: not all-in yet.</span>
         ) : null}
       </div>
       {changed.length > 0 ? (

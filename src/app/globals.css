@@ -1,38 +1,57 @@
 @import "tailwindcss";
 
 /*
- * TripSync design tokens. Warm ivory neutrals, forest and ocean greens,
- * restrained terracotta and sunlight accents. Use these tokens, not raw hex.
+ * TripSync design tokens: "Every trip, in sync."
+ * Aviation-inspired: midnight navy (night flights, departure boards),
+ * lavender (the brand), sky blue, warm peach (sunrise from the window).
+ * Use these tokens, never raw hex. Text colors below meet WCAG AA on
+ * canvas and white (checked: ink 16.8:1, ink-muted 7.6:1, ink-faint 4.8:1,
+ * brand 5.1:1, white on brand 5.5:1).
  */
 @theme {
-  --color-ivory: #faf6ee;
-  --color-sand: #f2ebdd;
-  --color-linen: #e8dfcd;
-  --color-line: #ddd2bd;
+  /* Surfaces */
+  --color-canvas: #f7f5fc; /* page background: soft lavender-white */
+  --color-mist: #edeaf7; /* subtle fills, skeletons */
+  --color-haze: #e2ddf2; /* stronger fills */
+  --color-line: #dcd6ec; /* borders and rules */
+  --color-paper: #fffdfb; /* warm white for cards that sit on canvas */
 
-  --color-ink: #1d2721;
-  --color-ink-muted: #56615a;
-  --color-ink-faint: #7d867f;
+  /* Text */
+  --color-ink: #11132d;
+  --color-ink-muted: #4b4d6b;
+  --color-ink-faint: #66688a;
 
-  --color-forest: #2f5d46;
-  --color-forest-deep: #1e3d2f;
-  --color-forest-soft: #dfe8df;
-  --color-ocean: #2b6670;
-  --color-ocean-soft: #dce9ea;
+  /* Brand */
+  --color-midnight: #11132d; /* dark sections, boarding passes */
+  --color-midnight-soft: #1d2045;
+  --color-brand: #7552cb; /* lavender: primary actions, links */
+  --color-brand-deep: #4a2e9a; /* hover, text on brand-soft */
+  --color-brand-soft: #e9e2f8;
+  --color-lilac: #b9a6ec; /* lavender on midnight (8.4:1) */
+  --color-sky: #89bff0; /* sky blue: accents on midnight, illustration */
+  --color-sky-ink: #1f5f99; /* sky as text on light */
+  --color-sky-soft: #ddecfb;
+  --color-peach: #f5d3bd; /* warm accents, highlights */
+  --color-peach-deep: #e9b393;
 
-  /* terracotta is for fills and large type; terracotta-ink meets AA on ivory */
-  --color-terracotta: #c2643e;
-  --color-terracotta-ink: #a14c2a;
-  --color-terracotta-soft: #f4e0d4;
-  --color-sun: #e7b04b;
-  --color-sun-soft: #f8ebcc;
+  /* Status */
+  --color-success: #1d7350;
+  --color-success-soft: #dcf0e5;
+  --color-amber: #d9952b; /* warning fills */
+  --color-amber-ink: #8a5a00;
+  --color-amber-soft: #fbeed3;
+  --color-coral: #d0603a; /* destructive / conflict fills */
+  --color-coral-ink: #a3401f;
+  --color-coral-soft: #f9e1d6;
 
+  /* Type: editorial serif for moments, Inter for the interface. */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
 
-  --radius-card: 1.25rem;
-  --shadow-soft: 0 1px 2px rgb(29 39 33 / 0.04), 0 8px 24px -8px rgb(29 39 33 / 0.12);
-  --shadow-lift: 0 2px 4px rgb(29 39 33 / 0.05), 0 24px 48px -16px rgb(29 39 33 / 0.22);
+  --radius-card: 1rem;
+  --shadow-soft: 0 1px 2px rgb(17 19 45 / 0.05), 0 8px 24px -10px rgb(17 19 45 / 0.16);
+  --shadow-lift: 0 2px 4px rgb(17 19 45 / 0.06), 0 24px 48px -18px rgb(17 19 45 / 0.3);
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -52,26 +71,50 @@
   }
 }
 
+@keyframes drift {
+  from {
+    transform: translateX(-6%);
+  }
+  to {
+    transform: translateX(6%);
+  }
+}
+
 html {
   scroll-behavior: smooth;
 }
 
 body {
-  background: var(--color-ivory);
+  background: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: var(--color-sun-soft);
+  background: var(--color-peach);
   color: var(--color-ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-forest);
+  outline: 2px solid var(--color-brand);
   outline-offset: 3px;
   border-radius: 4px;
+}
+
+/* Departure-board style labels: small caps mono with generous tracking. */
+@utility board {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Perforated edge between the two halves of a boarding pass. */
+@utility perforation {
+  background-image: radial-gradient(circle at 50% 50%, var(--color-canvas) 0 5px, transparent 5.5px);
+  background-size: 100% 16px;
+  background-repeat: repeat-y;
 }
 
 @media (prefers-reduced-motion: reduce) {

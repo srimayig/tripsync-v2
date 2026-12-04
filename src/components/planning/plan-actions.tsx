@@ -53,7 +53,7 @@ export function ExploreButton({ tripId, label, variant = "primary" }: { tripId: 
   return (
     <div className="flex flex-col gap-4">
       {state.confirm && !pending ? (
-        <div className="rounded-2xl border border-sun/40 bg-sun-soft/60 p-5">
+        <div className="rounded-2xl border border-amber/40 bg-amber-soft/60 p-5">
           <p className="font-medium text-ink">Plan with only the travelers who’ve checked in?</p>
           <p className="mt-1 text-sm text-ink-muted">{state.confirm}</p>
           <div className="mt-4 flex flex-wrap gap-2">

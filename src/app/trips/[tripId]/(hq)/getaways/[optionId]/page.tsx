@@ -27,7 +27,7 @@ export const metadata: Metadata = { title: "Getaway option" };
 
 export default function OptionPage({ params }: PageProps<"/trips/[tripId]/getaways/[optionId]">) {
   return (
-    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-[1.5rem] bg-sand" />}>
+    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-card bg-mist" />}>
       <OptionDetail params={params} />
     </Suspense>
   );
@@ -62,8 +62,8 @@ async function OptionDetail({ params }: Pick<PageProps<"/trips/[tripId]/getaways
       <header className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
         <div>
           <div className="flex flex-wrap gap-2">
-            {option.verdict === "rejected" ? <Pill tone="terracotta">Set aside by checks</Pill> : null}
-            {selected ? <Pill tone="ocean">Selected to develop</Pill> : null}
+            {option.verdict === "rejected" ? <Pill tone="danger">Set aside by checks</Pill> : null}
+            {selected ? <Pill tone="info">Selected to develop</Pill> : null}
           </div>
           <p className="mt-4 text-sm text-ink-muted">
             {option.destination} · {option.region}
@@ -76,7 +76,7 @@ async function OptionDetail({ params }: Pick<PageProps<"/trips/[tripId]/getaways
             </div>
           ) : null}
         </div>
-        <div className="rounded-[1.5rem] border border-line bg-white/50 p-6">
+        <div className="rounded-card border border-line bg-paper p-6">
           <PerPerson cents={option.perPersonCents} completeness={option.costCompleteness} />
           <div className="mt-4">
             <BudgetFitPill fit={option.budgetFit} />

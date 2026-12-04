@@ -9,11 +9,10 @@ const base =
   "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-all duration-300 ease-out-soft disabled:pointer-events-none disabled:opacity-50";
 
 const variants: Record<Variant, string> = {
-  primary:
-    "bg-forest text-ivory shadow-soft hover:bg-forest-deep hover:shadow-lift motion-safe:hover:-translate-y-0.5",
-  secondary: "border border-line bg-ivory/70 text-ink hover:border-ink/30 hover:bg-ivory",
-  ghost: "text-ink hover:bg-sand",
-  inverse: "bg-ivory text-forest-deep shadow-soft hover:bg-white motion-safe:hover:-translate-y-0.5",
+  primary: "bg-brand text-white shadow-soft hover:bg-brand-deep hover:shadow-lift motion-safe:hover:-translate-y-0.5",
+  secondary: "border border-line bg-paper text-ink hover:border-brand/40 hover:text-brand-deep",
+  ghost: "text-ink hover:bg-mist",
+  inverse: "bg-white text-midnight shadow-soft hover:bg-peach motion-safe:hover:-translate-y-0.5",
 };
 
 const sizes: Record<Size, string> = {

@@ -25,7 +25,7 @@ export const maxDuration = 120;
 
 export default function DecisionsPage({ params }: PageProps<"/trips/[tripId]/decisions">) {
   return (
-    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-[1.5rem] bg-sand" />}>
+    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-card bg-mist" />}>
       <Decisions params={params} />
     </Suspense>
   );

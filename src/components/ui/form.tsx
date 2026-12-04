@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export const inputClasses =
-  "block w-full rounded-xl border border-line bg-white/70 px-4 py-3 text-base text-ink placeholder:text-ink-faint transition-colors focus:border-forest focus:bg-white focus:outline-none focus-visible:outline-2 focus-visible:outline-forest/30 aria-invalid:border-terracotta";
+  "block w-full rounded-xl border border-line bg-paper px-4 py-3 text-base text-ink placeholder:text-ink-faint transition-colors focus:border-brand focus:bg-white focus:outline-none focus-visible:outline-2 focus-visible:outline-brand/30 aria-invalid:border-coral";
 
 export function Field({
   id,
@@ -38,7 +38,7 @@ export function Field({
 export function FieldError({ id, message }: { id?: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} role="alert" className="text-sm text-terracotta-ink">
+    <p id={id} role="alert" className="text-sm text-coral-ink">
       {message}
     </p>
   );
@@ -56,9 +56,9 @@ export function Alert({
   children: ReactNode;
 }) {
   const tones = {
-    error: "border-terracotta/30 bg-terracotta-soft text-terracotta-ink",
-    info: "border-ocean/20 bg-ocean-soft text-ocean",
-    success: "border-forest/20 bg-forest-soft text-forest-deep",
+    error: "border-coral/30 bg-coral-soft text-coral-ink",
+    info: "border-sky-ink/20 bg-sky-soft text-sky-ink",
+    success: "border-brand/20 bg-brand-soft text-brand-deep",
   };
   return (
     <div role={tone === "error" ? "alert" : "status"} className={cn("rounded-xl border px-4 py-3 text-sm", tones[tone])}>

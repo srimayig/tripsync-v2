@@ -1,4 +1,4 @@
-import { LogOut } from "lucide-react";
+import { LogOut, UserRound } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { signOut } from "@/app/login/actions";
@@ -6,74 +6,73 @@ import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/primitives";
 import { getCurrentUser } from "@/server/auth";
 import { Logo } from "./logo";
+import { MobileMenu, NavLinks, type NavItem } from "./nav-links";
 
-const NAV = [
-  { href: "/#how-it-works", label: "How it works" },
-  { href: "/#trip-hq", label: "Trip HQ" },
-  { href: "/#roadmap", label: "Roadmap" },
-] as const;
+/** Community Hub and My World are interactive previews with sample content. */
+const PREVIEW_ITEMS: NavItem[] = [
+  { href: "/community", label: "Community", badge: "Preview" },
+  { href: "/my-world", label: "My World", badge: "Preview" },
+];
+
+const PUBLIC_ITEMS: NavItem[] = [{ href: "/#how-it-works", label: "How it works" }, ...PREVIEW_ITEMS];
+const MEMBER_ITEMS: NavItem[] = [{ href: "/trips", label: "My Trips" }, ...PREVIEW_ITEMS];
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-line/60 bg-ivory/85 backdrop-blur-md">
-      <Container className="flex h-16 items-center justify-between gap-4">
+    <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/90 backdrop-blur-md">
+      <Container className="relative flex h-16 items-center justify-between gap-4">
         <Logo />
-        <nav aria-label="Primary" className="hidden lg:block">
-          <ul className="flex items-center gap-1">
-            {NAV.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  className="rounded-full px-3.5 py-2 text-sm text-ink-muted transition-colors hover:bg-sand hover:text-ink"
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <Suspense fallback={<div className="h-10 w-36" aria-hidden="true" />}>
-          <AccountNav />
+        <Suspense fallback={<div className="h-10 w-40" aria-hidden="true" />}>
+          <Navigation />
         </Suspense>
       </Container>
     </header>
   );
 }
 
-async function AccountNav() {
+async function Navigation() {
   const user = await getCurrentUser();
-
-  if (!user) {
-    return (
-      <div className="flex items-center gap-1">
-        <Link
-          href="/login"
-          className="rounded-full px-3.5 py-2 text-sm text-ink-muted transition-colors hover:bg-sand hover:text-ink"
-        >
-          Sign in
-        </Link>
-        <ButtonLink href="/plan">Start planning</ButtonLink>
-      </div>
-    );
-  }
+  const items = user ? MEMBER_ITEMS : PUBLIC_ITEMS;
 
   return (
-    <div className="flex items-center gap-1">
-      <Link
-        href="/trips"
-        className="rounded-full px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-sand"
-      >
-        My trips
-      </Link>
-      <form action={signOut}>
-        <button
-          type="submit"
-          className="inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm text-ink-muted transition-colors hover:bg-sand hover:text-ink"
-        >
-          <LogOut aria-hidden="true" className="size-4" />
-          <span className="sr-only sm:not-sr-only">Sign out</span>
-        </button>
-      </form>
-    </div>
+    <>
+      <nav aria-label="Primary" className="hidden flex-1 justify-center lg:flex">
+        <NavLinks items={items} />
+      </nav>
+      <div className="flex items-center gap-1.5">
+        {user ? (
+          <Link
+            href="/account"
+            className="hidden items-center gap-2 rounded-md px-3 py-2 text-sm text-ink-muted transition-colors hover:bg-mist hover:text-ink sm:inline-flex"
+          >
+            <UserRound aria-hidden="true" className="size-4" />
+            Account
+          </Link>
+        ) : (
+          <Link href="/login" className="hidden rounded-md px-3 py-2 text-sm text-ink-muted transition-colors hover:bg-mist hover:text-ink sm:inline-flex">
+            Sign in
+          </Link>
+        )}
+        <ButtonLink href="/plan" className="hidden sm:inline-flex">
+          Plan a trip
+        </ButtonLink>
+        <MobileMenu
+          items={user ? [...items, { href: "/account", label: "Account" }] : [...items, { href: "/login", label: "Sign in" }]}
+          footer={
+            <div className="flex items-center justify-between gap-3">
+              <ButtonLink href="/plan">Plan a trip</ButtonLink>
+              {user ? (
+                <form action={signOut}>
+                  <button type="submit" className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm text-ink-muted hover:bg-mist hover:text-ink">
+                    <LogOut aria-hidden="true" className="size-4" />
+                    Sign out
+                  </button>
+                </form>
+              ) : null}
+            </div>
+          }
+        />
+      </div>
+    </>
   );
 }

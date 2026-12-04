@@ -45,11 +45,11 @@ async function CheckIn({ params }: { params: PageProps<"/trips/[tripId]/check-in
 function WizardSkeleton() {
   return (
     <div className="mx-auto w-full max-w-2xl px-5 py-16" aria-busy="true" aria-label="Loading your check-in">
-      <div className="h-2 w-full animate-pulse rounded-full bg-sand" />
-      <div className="mt-12 h-10 w-3/4 animate-pulse rounded-xl bg-sand" />
+      <div className="h-2 w-full animate-pulse rounded-full bg-mist" />
+      <div className="mt-12 h-10 w-3/4 animate-pulse rounded-xl bg-mist" />
       <div className="mt-8 grid gap-3 sm:grid-cols-2">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-20 animate-pulse rounded-2xl bg-sand/70" />
+          <div key={i} className="h-20 animate-pulse rounded-2xl bg-mist/70" />
         ))}
       </div>
     </div>

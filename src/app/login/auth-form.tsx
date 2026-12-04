@@ -17,7 +17,7 @@ export function AuthForm({ mode, next }: { mode: "signin" | "signup"; next: stri
   if (state.status === "check_email") {
     return (
       <div className="flex flex-col items-start gap-4">
-        <span className="grid size-12 place-items-center rounded-full bg-forest-soft text-forest">
+        <span className="grid size-12 place-items-center rounded-full bg-brand-soft text-brand">
           <MailCheck aria-hidden="true" className="size-6" />
         </span>
         <h2 className="font-display text-2xl font-medium">Check your inbox</h2>
@@ -87,7 +87,7 @@ export function AuthForm({ mode, next }: { mode: "signin" | "signup"; next: stri
 
       <p className="text-center text-sm text-ink-muted">
         {mode === "signup" ? "Already have an account?" : "New to TripSync?"}{" "}
-        <Link href={switchHref} className="font-medium text-forest underline underline-offset-4">
+        <Link href={switchHref} className="font-medium text-brand underline underline-offset-4">
           {mode === "signup" ? "Sign in" : "Create an account"}
         </Link>
       </p>

@@ -12,7 +12,7 @@ export function AddTaskForm({ tripId, members }: { tripId: string; members: { us
     if (state.done) form.current?.reset();
   }, [state]);
   return (
-    <form ref={form} action={action} className="flex flex-col gap-4 rounded-[1.5rem] border border-line bg-white/50 p-6 shadow-soft">
+    <form ref={form} action={action} className="flex flex-col gap-4 rounded-card border border-line bg-paper p-6 shadow-soft">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="task-title" label="Task">
           <TextInput id="task-title" name="title" required maxLength={120} placeholder="Book the cabin" />
