@@ -352,7 +352,41 @@ function formatHours(h: number) {
 
 /** Most planned (non-optional) activities per day for each pace. */
 export const PACE_ACTIVITY_LIMIT = { relaxed: 2, balanced: 3, packed: 5 } as const;
-const MAX_SCHEDULED_MINUTES_PER_DAY = 13 * 60;
+export const MAX_SCHEDULED_MINUTES_PER_DAY = 13 * 60;
+
+/**
+ * Item kinds that don't fill the day: the overnight stay (lodging, not an
+ * activity) and free time (the downtime plans are asked to leave).
+ */
+const UNSCHEDULED_KINDS: ReadonlySet<string> = new Set(["stay", "free_time"]);
+
+type PacedItem = { kind: string; optional: boolean; durationMinutes: number | null };
+
+/** Planned (non-optional) activities and scheduled minutes for one day's items. */
+export function dayLoad(items: readonly PacedItem[]) {
+  const planned = items.filter((i) => !i.optional);
+  return {
+    activities: planned.filter((i) => i.kind === "activity").length,
+    minutes: planned.filter((i) => !UNSCHEDULED_KINDS.has(i.kind)).reduce((t, i) => t + (i.durationMinutes ?? 0), 0),
+  };
+}
+
+/** The pace check for a whole plan: too many planned activities or scheduled hours on any day. */
+export function paceCheck(days: readonly { day: number; items: readonly PacedItem[] }[], gc: GroupConstraints): Check {
+  const limit = PACE_ACTIVITY_LIMIT[gc.interests.paceConsensus ?? "balanced"];
+  const full = days
+    .filter((d) => {
+      const load = dayLoad(d.items);
+      return load.activities > limit || load.minutes > MAX_SCHEDULED_MINUTES_PER_DAY;
+    })
+    .map((d) => d.day)
+    .sort((a, b) => a - b);
+  if (full.length === 0) {
+    return { id: "pace", label: "Pace", status: "validated", detail: `At most ${limit} planned activities a day, with downtime.` };
+  }
+  const detail = `Day ${full.join(", ")} ${full.length === 1 ? "is" : "are"} too full: at most ${limit} planned activities and ${MAX_SCHEDULED_MINUTES_PER_DAY / 60} scheduled hours per day. Make extras optional.`;
+  return { id: "pace", label: "Pace", status: "violated", detail };
+}
 
 /** Allowances kept from the getaway estimate when the itinerary omits them. */
 export const CARRIED_CATEGORIES = ["contingency", "fees"] as const;
@@ -415,21 +449,9 @@ export function validateItinerary(
   }
 
   // Pacing: planned activities per day, and total scheduled time.
-  const limit = PACE_ACTIVITY_LIMIT[gc.interests.paceConsensus ?? "balanced"];
-  const overPacked = itinerary.days.filter(
-    (d) => d.items.filter((i) => i.kind === "activity" && !i.optional).length > limit,
-  );
-  const overScheduled = itinerary.days.filter(
-    (d) => d.items.filter((i) => !i.optional).reduce((t, i) => t + (i.durationMinutes ?? 0), 0) > MAX_SCHEDULED_MINUTES_PER_DAY,
-  );
-  if (overPacked.length > 0 || overScheduled.length > 0) {
-    const days = [...new Set([...overPacked, ...overScheduled].map((d) => d.day))].sort((a, b) => a - b);
-    const msg = `Day ${days.join(", ")} ${days.length === 1 ? "is" : "are"} too full: at most ${limit} planned activities and ${MAX_SCHEDULED_MINUTES_PER_DAY / 60} scheduled hours per day. Make extras optional.`;
-    checks.push({ id: "pace", label: "Pace", status: "violated", detail: msg });
-    repairable.push(msg);
-  } else {
-    checks.push({ id: "pace", label: "Pace", status: "validated", detail: `At most ${limit} planned activities a day, with downtime.` });
-  }
+  const pace = paceCheck(itinerary.days, gc);
+  checks.push(pace);
+  if (pace.status === "violated") repairable.push(pace.detail);
 
   // Travel days: the first and last day should include getting there and back.
   const firstHasTravel = itinerary.days[0]?.items.some((i) => i.kind === "travel");

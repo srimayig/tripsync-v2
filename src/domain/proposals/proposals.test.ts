@@ -5,7 +5,7 @@ import { buildGroupConstraints } from "@/domain/planning/constraints";
 import type { CostLine } from "@/domain/planning/costs";
 import { OPEN_TRIP, participant } from "@/test/planning-fixtures";
 import { applyChange, changeSchema, describeOp, type Change, type PlanState } from "./change";
-import { checksForAppliedPlan, evaluateChange } from "./reconcile";
+import { assessPlan, checksForAppliedPlan, evaluateChange } from "./reconcile";
 
 // ---------------------------------------------------------------------------
 // Fixtures: a 3-day plan for two travelers
@@ -204,6 +204,50 @@ describe("reconciliation", () => {
     expect(dietary.detail).toMatch(/Vegetarian/);
     expect(dietary.detail).toMatch(/not verified|Nothing here is verified/);
     expect(r.evaluation.conflicts.find((c) => c.code === "not_checked_in")?.severity).toBe("info");
+  });
+
+  it("doesn't flag a day as overscheduled for a long overnight stay or free time, but does for real scheduled time", () => {
+    const night: Change = {
+      ops: [
+        { op: "replace_item", day: 2, position: 3, item: { slot: "overnight", kind: "stay", title: "Cabin", details: "", durationMinutes: 480, stayType: "rental" } },
+        { op: "add_item", day: 2, item: { slot: "afternoon", kind: "free_time", title: "Downtime", details: "", durationMinutes: 600 } },
+      ],
+    };
+    expect(evaluate(night).evaluation.conflicts.map((c) => c.code)).not.toContain("day_overfull");
+    const longDinner: Change = { ops: [{ op: "add_item", day: 2, item: { slot: "evening", kind: "meal", title: "Tasting menu", details: "", durationMinutes: 720 } }] };
+    // Day 2: 120 + 60 + 720 = 900 scheduled minutes.
+    expect(evaluate(longDinner).evaluation.conflicts.map((c) => c.code)).toContain("day_overfull");
+  });
+
+  it("re-checks a stored pace failure before blocking approval, and keeps other failures blocking", () => {
+    const withNights: PlanState = { ...BASE, items: BASE.items.map((i) => (i.kind === "stay" ? { ...i, durationMinutes: 480 } : i)) };
+    const pace = { id: "pace", label: "Pace", status: "violated" as const, detail: "Day 1, 2 are too full" };
+    const assess = (plan: PlanState, storedChecks: Parameters<typeof assessPlan>[0]["storedChecks"]) =>
+      assessPlan({ plan, status: "needs_review", storedChecks, constraints: GC });
+
+    // An itinerary stored as failing pace only because nights were counted is approvable now.
+    expect(assess(withNights, [pace]).approvable).toBe(true);
+
+    // A genuinely overscheduled day still blocks.
+    const r = evaluate({ ops: [{ op: "add_item", day: 2, item: { slot: "evening", kind: "meal", title: "Tasting menu", details: "", durationMinutes: 720 } }] });
+    const overfull = assess(r.plan, [pace]);
+    expect(overfull.approvable).toBe(false);
+    expect(overfull.blocking.map((c) => c.code)).toContain("plan_check_failed");
+
+    // Too many planned activities (4, over the group's limit of 3) still blocks.
+    const busyGc = GC;
+    const busy = evaluate({
+      ops: [1, 2, 3].map((n) => ({ op: "add_item" as const, day: 2, item: { slot: "afternoon" as const, kind: "activity" as const, title: `Stop ${n}`, details: "", durationMinutes: 30 } })),
+    }, busyGc);
+    expect(assessPlan({ plan: busy.plan, status: "needs_review", storedChecks: [pace], constraints: busyGc }).approvable).toBe(false);
+
+    // Any other stored failure still blocks, even when pace now passes.
+    const dates = { id: "dates", label: "Dates", status: "violated" as const, detail: "x" };
+    expect(assess(withNights, [pace, dates]).approvable).toBe(false);
+    const budget = { id: "budget", label: "Budget", status: "violated" as const, detail: "x" };
+    expect(assess(withNights, [pace, budget]).approvable).toBe(false);
+    // A plan flagged for review with no recorded reason still blocks.
+    expect(assess(withNights, []).approvable).toBe(false);
   });
 
   it("recomputes budget, pace and travel checks for the applied version", () => {

@@ -10,7 +10,7 @@ import {
   type CostCategory,
   type CostSummary,
 } from "@/domain/planning/costs";
-import { PACE_ACTIVITY_LIMIT, budgetCheck, type Check } from "@/domain/planning/validate";
+import { MAX_SCHEDULED_MINUTES_PER_DAY as MAX_SCHEDULED_MINUTES, PACE_ACTIVITY_LIMIT, budgetCheck, dayLoad, paceCheck, type Check } from "@/domain/planning/validate";
 import { applyChange, changedItems, touchedDays, type Change, type ChangeError, type PlanState } from "./change";
 
 /**
@@ -81,7 +81,6 @@ export type Evaluation = {
   unknowns: string[];
 };
 
-const MAX_SCHEDULED_MINUTES = 13 * 60;
 
 function totals(s: CostSummary, fit: BudgetFit): Totals {
   return {
@@ -95,13 +94,14 @@ function totals(s: CostSummary, fit: BudgetFit): Totals {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** Activities per day (not optional), and scheduled minutes per day. */
+/** Activities per day (not optional), and scheduled minutes per day (same rule as validation). */
 function load(plan: PlanState, day: number) {
-  const items = plan.items.filter((i) => i.day === day && !i.optional);
-  return {
-    activities: items.filter((i) => i.kind === "activity").length,
-    minutes: items.reduce((t, i) => t + (i.durationMinutes ?? 0), 0),
-  };
+  return dayLoad(plan.items.filter((i) => i.day === day));
+}
+
+/** The plan's days with their items, for the shared pace check. */
+function daysOf(plan: PlanState) {
+  return plan.days.map((d) => ({ day: d.day, items: plan.items.filter((i) => i.day === d.day) }));
 }
 
 export type EvaluateInput = {
@@ -305,8 +305,15 @@ export function assessPlan(args: {
       detail: "The estimated cost is over at least one traveler’s firm budget. Propose a change before approving.",
     });
   }
-  const failed = args.storedChecks.filter((c) => c.status === "violated" && c.id !== "budget");
-  if (args.status === "needs_review" || failed.length > 0) {
+  // A stored pace failure is re-checked on the plan as it stands, with the
+  // same deterministic rule; it stops blocking only if the plan now passes.
+  // Every other stored failure still blocks.
+  const violated = args.storedChecks.filter((c) => c.status === "violated");
+  const paceNowPasses = paceCheck(daysOf(args.plan), args.constraints).status === "validated";
+  const remaining = violated.filter((c) => !(c.id === "pace" && paceNowPasses));
+  const failed = remaining.filter((c) => c.id !== "budget");
+  const clearedOnRecheck = violated.length > 0 && remaining.length === 0;
+  if ((args.status === "needs_review" && !clearedOnRecheck) || failed.length > 0) {
     blocking.push({
       code: "plan_check_failed",
       severity: "blocking",

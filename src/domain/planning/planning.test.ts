@@ -12,7 +12,7 @@ import {
 import { nearDuplicateIndexes } from "./distinct";
 import { parseRevision, snapshotRevision, staleReasons } from "./freshness";
 import { groupReadiness, partialPlanningNotice, participationSummary } from "./readiness";
-import { evidenceContext, toCostLines, validateItinerary, validateOption } from "./validate";
+import { dayLoad, evidenceContext, toCostLines, validateItinerary, validateOption } from "./validate";
 import { SOURCES } from "@/test/mock-provider";
 import { OPEN_TRIP, TAHOE_TRIP, form, itinerary, option, participant } from "@/test/planning-fixtures";
 import { deriveStage } from "@/domain/trip/stage";
@@ -270,6 +270,45 @@ describe("itinerary validation", () => {
     expect(v.valid).toBe(false);
     expect(v.repairable.join(" ")).toMatch(/exactly 3 days/);
     expect(v.repairable.join(" ")).toMatch(/too full/);
+  });
+
+  it("doesn't count an 8-hour overnight stay or free time as scheduled hours", () => {
+    const base = itinerary();
+    const withNights = {
+      ...base,
+      days: base.days.map((d) => ({
+        ...d,
+        items: [
+          ...d.items.map((i) => (i.kind === "stay" ? { ...i, durationMinutes: 480 } : i)),
+          ...(d.day === 2 ? [{ slot: "afternoon" as const, kind: "free_time" as const, title: "Downtime at the cabin", details: "", durationMinutes: 180, optional: false, sourceRefs: [] }] : []),
+        ],
+      })),
+    };
+    // Day 2: 300 scheduled minutes, plus a 480-minute night and 180 minutes of downtime.
+    const v = validateItinerary(withNights, gc, ctx);
+    expect(v.checks.find((c) => c.id === "pace")?.status).toBe("validated");
+    expect(v.valid).toBe(true);
+  });
+
+  it("still fails a genuinely overscheduled day", () => {
+    const base = itinerary();
+    const long = (kind: "travel" | "meal", durationMinutes: number) => ({ slot: "evening" as const, kind, title: `Long ${kind}`, details: "", durationMinutes, optional: false, sourceRefs: [1] });
+    const overfull = {
+      ...base,
+      days: base.days.map((d) => (d.day === 2 ? { ...d, items: [...d.items, long("travel", 400), long("meal", 120)] } : d)),
+    };
+    // Day 2: 300 + 400 + 120 = 820 scheduled minutes, over 13 hours, with only 2 activities.
+    const v = validateItinerary(overfull, gc, ctx);
+    expect(v.checks.find((c) => c.id === "pace")?.status).toBe("violated");
+    expect(v.repairable.join(" ")).toMatch(/Day 2 is too full/);
+  });
+
+  it("counts travel, meals and activities toward scheduled minutes, but not stays, free time or optional items", () => {
+    const i = (kind: string, durationMinutes: number | null, optional = false) => ({ kind, durationMinutes, optional });
+    expect(dayLoad([i("travel", 100), i("meal", 60), i("activity", 90), i("stay", 480), i("free_time", 240), i("activity", 120, true), i("meal", null)])).toEqual({
+      activities: 1,
+      minutes: 250,
+    });
   });
 
   it("requires dates to run consecutively from the start", () => {
